@@ -395,6 +395,18 @@ Explicit text-only requests retain inline content. See
 passed to the Copilot CLI. Select it with `--harness copilot` (or
 `FORGE_ENGINE_HARNESS=copilot`).
 
+### `CopilotSdkAdapter` (experimental)
+
+The opt-in `copilot-sdk` adapter starts a spawned Copilot runtime for each
+invocation, opens or resumes a session in the task's worktree, and inlines the
+specialist into the shared execution file. It supplies skill directories and
+automatically approves tool requests. The adapter returns the SDK's final
+assistant message to the same engine verification and audit gates as the CLI
+adapters. Timeout and cancellation stop the runtime; failed cleanup is
+reported as an exception rather than a successful task. Phase-scoped runs
+capture and reuse the session ID. SDK usage is currently unavailable.
+See [SDK operation and prerequisites](workflow-engine.md#experimental-copilot-sdk).
+
 ### `ClaudeAdapter`
 
 Shells out to the Claude Code CLI per task:
@@ -692,6 +704,7 @@ The engine is essentially a **file-backed, resumable task scheduler with pluggab
 | `templates/skills/forge-workflow-engine/scripts/cli.ts` | CLI entry point: `run`, `status`, `replay`, `pause` |
 | `templates/skills/forge-workflow-engine/scripts/harness/opencode-adapter.ts` | Shells out to `opencode run` |
 | `templates/skills/forge-workflow-engine/scripts/harness/copilot-adapter.ts` | Shells out to `copilot -p --yolo` |
+| `templates/skills/forge-workflow-engine/scripts/harness/copilot-sdk-adapter.ts` | Experimental SDK-backed task sessions |
 | `templates/skills/forge-workflow-engine/scripts/harness/claude-adapter.ts` | Shells out to `claude -p --output-format json` |
 | `templates/skills/forge-workflow-engine/scripts/harness/openai-adapter.ts` | Calls OpenAI (or compatible) API directly |
 | `templates/skills/forge-workflow-engine/scripts/harness/stub-adapter.ts` | Synthetic results for testing |

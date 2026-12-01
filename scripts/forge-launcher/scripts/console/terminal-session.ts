@@ -6,10 +6,11 @@ import { cliNotFoundMessage, resolveCliPath } from "../cli-resolve.ts";
 
 export type TerminalStartRequest =
   | { type: "start"; mode: "harness" }
+  | { type: "start"; mode: "sdk-prd" }
   | { type: "start"; mode: "authoring"; target: "idea" | "prd" | "feature-prd"; prompt?: string };
 
 export interface TerminalCommand {
-  cli: "copilot" | "opencode" | "claude";
+  cli: "copilot" | "opencode" | "claude" | "copilot-sdk";
   args: string[];
 }
 
@@ -51,6 +52,7 @@ function parseStartRequest(value: unknown): TerminalStartRequest | null {
   const request = value as Record<string, unknown>;
   if (request.type !== "start") return null;
   if (request.mode === "harness") return { type: "start", mode: "harness" };
+  if (request.mode === "sdk-prd") return { type: "start", mode: "sdk-prd" };
   if (request.mode !== "authoring" || !["idea", "prd", "feature-prd"].includes(String(request.target))) return null;
   if (request.prompt !== undefined && (typeof request.prompt !== "string" || request.prompt.length > 1000)) return null;
   if (request.target === "feature-prd" && !(typeof request.prompt === "string" && request.prompt.trim())) return null;
@@ -151,7 +153,7 @@ export function attachTerminalSession(server: Server, options: TerminalSessionOp
           if (active !== session || socket.readyState !== WebSocket.OPEN) return;
           // node-pty on Windows does not apply PATHEXT, so resolve the CLI to an
           // absolute executable before spawning (see cli-resolve.ts).
-          const executable = resolveCli(command.cli);
+          const executable = command.cli === "copilot-sdk" ? process.execPath : resolveCli(command.cli);
           if (!executable) {
             if (active === session) active = null;
             send(socket, { type: "error", message: cliNotFoundMessage(command.cli) });

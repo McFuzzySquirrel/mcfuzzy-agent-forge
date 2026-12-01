@@ -66,6 +66,10 @@ configuration.
 | Bash 4+ | For legacy `forge-launcher.sh` | Linux / macOS |
 | PowerShell 5.1+ | For legacy `forge-launcher.ps1` | Windows |
 
+The experimental Copilot SDK interview and task adapter additionally require
+Node.js `^20.19.0 || >=22.12.0`, a supported runtime and Copilot authentication.
+See [SDK limitations](workflow-engine.md#experimental-copilot-sdk).
+
 > The launcher is implemented as the cross-platform **`forge-launcher` npm
 > package** (see [ADR-023](adr/023-forge-launcher-npm-package.md)). The
 > `.sh` / `.ps1` scripts in `scripts/` are thin delegating wrappers kept for
@@ -390,6 +394,7 @@ you can also run the engine directly as a standalone process:
 ```bash
 forge-launcher engine-run --harness opencode --yes   # per-task: opencode run --auto
 forge-launcher engine-run --harness copilot --yes    # per-task: copilot -p --yolo
+forge-launcher engine-run --harness copilot-sdk --yes # experimental; auto-approves tools
 forge-launcher engine-run --harness claude --yes     # per-task: claude -p --output-format json
 ```
 

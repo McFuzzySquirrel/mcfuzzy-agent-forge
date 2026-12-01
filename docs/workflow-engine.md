@@ -201,6 +201,7 @@ The engine is harness-agnostic. Select the backend with `--harness`:
 |---|---|---|
 | **OpenCode CLI** (default) | `--harness opencode` | `opencode run --auto [--agent <name>] "<short execution-file instruction>"`, spawned with `cwd` set to the task root |
 | **GitHub Copilot CLI** | `--harness copilot` | `copilot -p "<short execution-file instruction>" [--agent <name>] --yolo` |
+| **Copilot SDK (experimental)** | `--harness copilot-sdk` | A spawned Copilot runtime session for each task, with the specialist persona in the execution file |
 | **Claude Code CLI** | `--harness claude` | `claude -p "<short execution-file instruction>" --output-format json [--agent <name>] --permission-mode bypassPermissions` |
 | **OpenAI API** | `--harness openai` | `POST /v1/chat/completions` with the agent `rawBody` as the system prompt |
 | **Stub** | `--harness stub` | Returns synthetic success; no real calls (for testing) |
@@ -228,6 +229,37 @@ Claude retains JSON-envelope failure classification and permission-denial handli
 On success, the envelope's `result` text supplies the `forge-result` report to the
 same engine completion gates, attempt archives, and retry feedback as the other
 adapters. A successful CLI envelope alone does not mark a structured task complete.
+
+### Experimental Copilot SDK
+
+Select `forge-launcher engine-run --repo <repo> --harness copilot-sdk --yes`
+only after reviewing the PRD and manifest. This path automatically approves
+tool requests, including commands and file writes. Use only in a repository
+and environment you trust: a spawned runtime provides process isolation, **not
+a security sandbox**. The SDK path uses the existing task, validation, audit,
+retry, and human-review gates; it does not change the default harness.
+
+The SDK requires Node.js `^20.19.0 || >=22.12.0` and a supported native runtime
+platform. The pinned SDK includes platform-specific runtime packages; the
+launcher installs the engine package during preparation. Authenticate with a
+supported Copilot account or token and ensure the runtime can reach Copilot.
+Copilot usage is billed under the applicable account plan. This proof does not
+configure BYOK. Node 18 remains supported for the existing non-SDK paths.
+
+Per-task sessions use the task's worktree, inline specialist persona, and
+discovered skill directories. Phase-scoped sessions resume the captured SDK
+session ID; activity output is streamed only when harness activity logging is
+enabled. Provider prefixes are stripped from selected task models, as with the
+Copilot CLI; CLI-specific `COPILOT_EXTRA_FLAGS` are not applied. SDK token
+usage is currently reported as unavailable.
+
+For a live smoke check, use a disposable bootstrapped project, review its PRD,
+create a manifest with a small file-writing task and validation command, then
+run that task with `--harness copilot-sdk --execution-mode manual
+--selection-scope single --selected-tasks <task-id> --no-auto-commit`. Confirm
+the expected file, validation and task audit record; do not use sensitive
+project content for the experiment. Use `--harness copilot` or another existing
+adapter to return to the previous execution path.
 
 ### Strict phase completion
 

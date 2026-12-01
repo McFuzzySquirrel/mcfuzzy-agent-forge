@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { allDepsComplete, isComplete, isTaskDone, mapLimit, nextReadyTasks, ownerUniqueReady, replayTask, resolveConcurrency, runEngine, unmetPrerequisites, validateManifestDependencies } from "./engine.ts";
 import { runCommand } from "./harness/run.ts";
 import { OpenAIAdapter } from "./harness/openai-adapter.ts";
+import { CopilotSdkAdapter } from "./harness/copilot-sdk-adapter.ts";
 import { compileExecutionManifestDetailed } from "../../forge-execution-adapter/scripts/compiler.ts";
 import { discoverForgeRepo } from "../../forge-execution-adapter/scripts/discovery.ts";
 import { readControl, writeControl } from "./control.ts";
@@ -449,6 +450,38 @@ function engineOptionsFor(
     ...overrides,
   };
 }
+
+test("SDK execution passes through the engine output and validation gates", async (t) => {
+  const fixture = makeEngineFixture({
+    expectedOutputs: ["result.txt"],
+    validationCommands: [`node -e "require('fs').accessSync('result.txt')"`],
+    contract: { version: 1, kind: "implementation", requirements: ["Write the result"], acceptanceCriteria: ["Result exists"], constraints: [], references: ["docs/PRD.md"] },
+  });
+  t.after(() => rmSync(fixture.root, { recursive: true, force: true }));
+  type Factory = NonNullable<ConstructorParameters<typeof CopilotSdkAdapter>[0]>;
+  const factory: Factory = async (repoRoot) => ({
+    approveAll: () => ({ kind: "approve-once" }),
+    client: {
+      start: async () => {},
+      stop: async () => [],
+      forceStop: async () => {},
+      createSession: async () => ({
+        sessionId: "sdk-test-session",
+        on: () => () => {},
+        sendAndWait: async () => {
+          writeFileSync(join(repoRoot, "result.txt"), "verified");
+          return { data: { content: 'Done.\n```forge-result\n{"summary":"Wrote result","unresolved":[]}\n```' } };
+        },
+      }),
+    },
+  }) as unknown as Awaited<ReturnType<Factory>>;
+  const state = await runEngine(engineOptionsFor(fixture, new CopilotSdkAdapter(factory), 10_000, {
+    autoCommit: false, allowNoop: false,
+  }));
+  assert.equal(state.tasks["1.1"]?.status, "complete");
+  assert.equal(readFileSync(join(fixture.root, "result.txt"), "utf8"), "verified");
+  assert.match(readFileSync(join(fixture.root, "docs", "EXECUTION-AUDIT.jsonl"), "utf8"), /task\.complete/);
+});
 
 function addStrictDependentPhase(fixture: EngineFixture, phaseOne: Partial<ManifestPhase> = {}): void {
   const manifest = JSON.parse(readFileSync(fixture.manifestPath, "utf8")) as ExecutionManifest;

@@ -128,6 +128,7 @@ export function renderTerminal(container: HTMLElement): void {
   const mode = el("select", { "aria-label": "Session type" }, [
     el("option", { value: "harness" }, "Harness session"),
     el("option", { value: "authoring" }, "Interactive authoring"),
+    el("option", { value: "sdk-prd" }, "Experimental Copilot SDK PRD interview"),
   ]) as HTMLSelectElement;
   const target = el("select", { "aria-label": "Authoring session" }, [
     el("option", { value: "prd" }, "Author a Project brief"),
@@ -198,6 +199,7 @@ export function renderTerminal(container: HTMLElement): void {
   mode.addEventListener("change", () => {
     authoringFields.hidden = mode.value !== "authoring";
     prompt.hidden = target.value !== "feature-prd" || mode.value !== "authoring";
+    externalButton.hidden = mode.value === "sdk-prd";
   });
   target.addEventListener("change", () => {
     prompt.hidden = target.value !== "feature-prd" || mode.value !== "authoring";
@@ -225,9 +227,8 @@ export function renderTerminal(container: HTMLElement): void {
       setStatus("Describe the feature before starting its authoring session.");
       return;
     }
-    startedAuthoringTarget = mode.value === "authoring" && (target.value === "idea" || target.value === "prd")
-      ? target.value
-      : null;
+    startedAuthoringTarget = mode.value === "sdk-prd" ? "prd"
+      : mode.value === "authoring" && (target.value === "idea" || target.value === "prd") ? target.value : null;
     startedRepoRoot = store.summary?.repoRoot ?? null;
     terminal.clear();
     state = { ...freshSession(), surface: state.surface };
@@ -240,6 +241,7 @@ export function renderTerminal(container: HTMLElement): void {
     socket.addEventListener("open", () => {
       const request = mode.value === "harness"
         ? { type: "start", mode: "harness" }
+        : mode.value === "sdk-prd" ? { type: "start", mode: "sdk-prd" }
         : { type: "start", mode: "authoring", target: target.value, ...(prompt.value.trim() ? { prompt: prompt.value.trim() } : {}) };
       socket.send(JSON.stringify(request));
     });

@@ -20,9 +20,9 @@ The Forge Console is a self-contained, loopback-only web app served by
 `forge-launcher console`. It is a **projection layer** over the same files the
 terminal tools already write (`docs/WORKFLOW-STATE.json`, `EXECUTION-AUDIT.jsonl`,
 `engine-run.log`, `engine-control.json`, `engine.pid`, `docs/artifacts/`, …) and
-a thin supervisor over the launcher and engine processes. It does not reimplement
-authoring or execution - the terminal commands remain first-class and produce
-identical results.
+a thin supervisor over the launcher and engine processes. Existing terminal
+commands remain first-class; the opt-in SDK interview supplies a separate
+interactive authoring session.
 
 For a compiled project, Console build and team operations use the manifest's
 `harnessRoot` before automatic discovery. An explicit authoring CLI selection
@@ -72,6 +72,17 @@ Run it from anywhere (`npx forge-launcher@beta console …` before the npm packa
 is published). It requires Node 18+ and, for authoring steps, the harness CLI the
 project was created with (`opencode` or `copilot`) - see
 [Prerequisites](forge-launcher.md#prerequisites).
+
+### Experimental SDK PRD interview
+
+In **Terminal**, select **Experimental Copilot SDK PRD interview** and start
+the session for a bootstrapped project. Answer the interview and approve or
+reject each presented tool request; type `/exit` to end. The PRD is validated
+on exit and still requires human review. Other authoring sessions continue to
+use their existing terminal paths. This proof uses the SDK's default model;
+the existing per-stage authoring model selection does not apply. The SDK needs Node.js `^20.19.0 ||
+>=22.12.0`, a supported runtime platform, Copilot authentication and network
+access. It is not a sandbox; see [SDK limitations](workflow-engine.md#experimental-copilot-sdk).
 
 ### Remote access with Tailscale Serve
 

@@ -14,6 +14,7 @@ cd .agents/skills/forge-workflow-engine
 npm install
 npm run workflow-engine -- run --harness opencode --yes
 npm run workflow-engine -- run --harness copilot --yes
+npm run workflow-engine -- run --harness copilot-sdk --yes # experimental; auto-approves tools
 npm run workflow-engine -- run --harness openai --yes
 npm run workflow-engine -- run --harness stub --yes
 ```

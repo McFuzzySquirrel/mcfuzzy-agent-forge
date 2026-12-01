@@ -7,6 +7,10 @@ drives the pipeline from PRD → agent team → autonomous build.
 
 > Requires **Node.js 18+**.
 
+The optional Copilot SDK proof requires Node.js `^20.19.0 || >=22.12.0`
+and Copilot authentication; its autonomous adapter automatically approves
+tool requests. See [SDK limitations](https://github.com/McFuzzySquirrel/mcfuzzy-agent-forge/blob/main/docs/workflow-engine.md#experimental-copilot-sdk).
+
 ## Install
 
 ```bash
@@ -70,6 +74,7 @@ block removal. Existing folders can be added again without bootstrapping.
 ```bash
 forge-launcher engine-run --harness opencode --yes                 # per-task: opencode run
 forge-launcher engine-run --harness copilot --yes                  # per-task: copilot -p --yolo
+forge-launcher engine-run --harness copilot-sdk --yes              # experimental SDK; auto-approves tools
 forge-launcher engine-run --harness opencode --concurrency 3 --yes # parallel dispatch
 forge-launcher engine-run --harness opencode --task-timeout-ms 900000 --yes  # 15-min task budget
 forge-launcher engine-run --harness opencode --session-scope phase --yes      # one conversation per phase
@@ -111,7 +116,7 @@ the worktree clean; `--keep` preserves a path, `--archive` keeps a copy under
 MyForge works with any harness that reads agents and skills from a repo:
 GitHub Copilot (`.github/agents/`), Claude Code (`.claude/agents/`), opencode
 (`.opencode/agents/`), or a generic `.agents/` directory. The build itself runs
-through a harness adapter - `opencode`, `copilot`, `claude`, `openai`, or `stub` (dry-run
+through a harness adapter - `opencode`, `copilot`, experimental `copilot-sdk`, `claude`, `openai`, or `stub` (dry-run
 without spending tokens).
 
 ## Docs

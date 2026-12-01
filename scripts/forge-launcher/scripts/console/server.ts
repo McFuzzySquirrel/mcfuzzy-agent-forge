@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
 import { tsImport } from "tsx/esm/api";
 
 import { resolveResources } from "../resources.ts";
@@ -301,8 +302,14 @@ const AUTHORING_SESSIONS: Record<AuthoringSessionTarget, AuthoringSessionSpec> =
   },
 };
 
-async function terminalCommand(request: TerminalStartRequest, repoRoot: string): Promise<{ cli: HarnessCliName; args: string[] }> {
+async function terminalCommand(request: TerminalStartRequest, repoRoot: string): Promise<{ cli: HarnessCliName | "copilot-sdk"; args: string[] }> {
   if (request.mode === "harness") return harnessCli(repoRoot);
+  if (request.mode === "sdk-prd") {
+    const js = fileURLToPath(new URL("./sdk-authoring-cli.js", import.meta.url));
+    const ts = fileURLToPath(new URL("./sdk-authoring-cli.ts", import.meta.url));
+    const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
+    return { cli: "copilot-sdk", args: fs.existsSync(js) ? [js] : ["--import", tsx, ts] };
+  }
   const spec = AUTHORING_SESSIONS[request.target];
   const runner = selectedAuthoringRunner(repoRoot);
   if (runner === "stub") throw new Error("Interactive sessions are unavailable for the stub runner.");

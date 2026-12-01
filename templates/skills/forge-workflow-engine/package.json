@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@microsoft/copilot-sdk": "2.0.5",
     "cross-spawn": "^7.0.6",
     "read-cmd-shim": "^5.0.0",
     "which": "^5.0.0"

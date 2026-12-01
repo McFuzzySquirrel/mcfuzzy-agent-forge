@@ -4,6 +4,20 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.130
+
+### Experiment with the Copilot SDK
+
+- Added an opt-in SDK-backed PRD interview in the Console Terminal and a
+  `copilot-sdk` workflow-engine adapter. Existing harnesses and defaults remain
+  unchanged.
+- The interactive interview asks for tool permissions; the experimental
+  autonomous adapter automatically approves them. The SDK requires a newer
+  Node.js version than the existing paths. See
+  [Copilot SDK prerequisites and limitations](workflow-engine.md#experimental-copilot-sdk).
+
+---
+
 ## November 2026 - v3.129
 
 ### Continue the MyForge story through the Console and the project lifecycle

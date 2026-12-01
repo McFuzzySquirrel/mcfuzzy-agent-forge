@@ -56,6 +56,11 @@ dependency-ready tasks, invokes native harness adapters, verifies outputs,
 persists task state, and applies retry, timeout, cancellation, and replay
 policy. See [docs/workflow-engine.md](docs/workflow-engine.md).
 
+An opt-in Copilot SDK adapter uses spawned runtime sessions while leaving
+task scheduling, result verification and durable state in the engine. A
+separate Console terminal entry uses the SDK for interactive PRD authoring;
+existing CLI adapters and default paths remain unchanged.
+
 ### Forge Console
 
 The Forge Console is a local web UI over the same artifacts produced by the launcher and engine. It does not replace the CLI; instead, it provides a browser-based view for:

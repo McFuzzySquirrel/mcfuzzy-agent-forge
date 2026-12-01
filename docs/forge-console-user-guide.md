@@ -111,9 +111,16 @@ a guided setup use the **interactive** authoring action on Build status. There i
 no headless requirements-authoring alternative. Use the **Terminal** view to
 run a session in the browser, or choose **Open in external terminal** there.
 
+For the opt-in SDK proof, choose **Experimental Copilot SDK PRD interview**
+in Terminal, approve or reject tool requests, and type `/exit` when finished.
+The session validates the PRD on exit; review and approve it as usual. This
+option has additional [SDK prerequisites](workflow-engine.md#experimental-copilot-sdk)
+and does not replace the normal authoring session.
+
 The **Terminal** view supports the selected project tool, Idea/Project-brief/
-feature authoring sessions, keyboard input, and terminal resizing. It runs only a
-supported harness CLI—there is no general-purpose shell. One session can run at
+feature authoring sessions, keyboard input, and terminal resizing. It runs a
+supported harness CLI or the experimental SDK interview—there is no
+general-purpose shell. One session can run at
 a time. The session keeps running in the background when you navigate to another
 view (the Terminal nav link shows a dot); it ends when you press **Stop**, change
 projects, reload the page, or stop the Console. Use the external-terminal button

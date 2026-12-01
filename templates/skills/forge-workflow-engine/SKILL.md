@@ -111,6 +111,7 @@ npm install
 ```bash
 npm run workflow-engine -- run
 npm run workflow-engine -- run --harness opencode
+npm run workflow-engine -- run --harness copilot-sdk   # experimental; auto-approves tools
 npm run workflow-engine -- run --harness claude
 npm run workflow-engine -- run --harness openai
 npm run workflow-engine -- run --harness stub          # dry-run, no real calls
@@ -119,6 +120,11 @@ npm run workflow-engine -- run --harness opencode --yes   # skip the pre-run gat
 npm run workflow-engine -- run --heartbeat-ms 5000        # heartbeat every 5s while a task runs
 npm run workflow-engine -- run --harness stub --viz --yes # run with the live Forge Board dashboard
 ```
+
+The experimental `copilot-sdk` adapter requires Node.js `^20.19.0 ||
+>=22.12.0`, supported runtime packages and Copilot authentication. It
+auto-approves tool requests and is not sandboxed. The existing harnesses and
+Node 18 support are unchanged; see `docs/workflow-engine.md` for limits.
 
 The engine prints a pre-run summary (harness, phases, tasks) and, when run
 interactively, pauses for confirmation before dispatching. The gate is

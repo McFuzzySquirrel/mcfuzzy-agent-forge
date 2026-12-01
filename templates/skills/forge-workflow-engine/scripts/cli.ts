@@ -16,6 +16,7 @@ import {
 } from "./types.ts";
 import { OpenCodeAdapter } from "./harness/opencode-adapter.ts";
 import { CopilotAdapter } from "./harness/copilot-adapter.ts";
+import { CopilotSdkAdapter } from "./harness/copilot-sdk-adapter.ts";
 import { ClaudeAdapter } from "./harness/claude-adapter.ts";
 import { OpenAIAdapter } from "./harness/openai-adapter.ts";
 import { StubAdapter } from "./harness/stub-adapter.ts";
@@ -27,7 +28,7 @@ function usage(): never {
   console.log(`forge-workflow-engine
 
 Usage:
-  npm run workflow-engine -- run     [--repo <path>] [--harness opencode|copilot|claude|openai|stub]
+  npm run workflow-engine -- run     [--repo <path>] [--harness opencode|copilot|copilot-sdk|claude|openai|stub]
                                      [--max-retries <n>] [--retry-delay-ms <ms>] [--heartbeat-ms <ms>] [--concurrency <n>] [--task-timeout-ms <ms>] [--yes]
                                      [--session-scope <task|phase>]
                                      [--allow-noop] [--run-validation]
@@ -37,7 +38,7 @@ Usage:
                                      [--viz [port]] [--no-open]
   npm run workflow-engine -- status  [--repo <path>]
   npm run workflow-engine -- approve-task <task-id> --repo <path> --reviewer <name> --evidence <repo-relative-file> --confirm-human-review
-  npm run workflow-engine -- replay  <task-id> [--repo <path>] [--harness opencode|copilot|claude|openai|stub]
+  npm run workflow-engine -- replay  <task-id> [--repo <path>] [--harness opencode|copilot|copilot-sdk|claude|openai|stub]
   npm run workflow-engine -- pause   [--repo <path>]
   npm run workflow-engine -- stop    [--repo <path>]
   npm run workflow-engine -- viz     [--repo <path>] [--port <port>] [--no-open]
@@ -172,7 +173,7 @@ function harnessNameFor(args: string[], repoRoot: string): string {
   }
   if (!("harness" in config)) return "opencode";
   if (typeof config.harness !== "string" || !config.harness.trim()) {
-    throw new Error(`Invalid engine harness in ${configPath}. Select opencode, copilot, claude, openai, or stub.`);
+    throw new Error(`Invalid engine harness in ${configPath}. Select opencode, copilot, copilot-sdk, claude, openai, or stub.`);
   }
   return config.harness;
 }
@@ -181,13 +182,16 @@ function resolveHarness(name: string | undefined): HarnessAdapter {
   switch (name ?? "opencode") {
     case "opencode": return new OpenCodeAdapter();
     case "copilot": return new CopilotAdapter();
+    case "copilot-sdk":
+      console.error("Experimental copilot-sdk: autonomous task tool requests are automatically approved.");
+      return new CopilotSdkAdapter();
     case "claude": return new ClaudeAdapter();
     case "openai": return new OpenAIAdapter();
     case "stub": return new StubAdapter();
     case "flowforge-kernel":
       throw new Error("The flowforge-kernel harness is retired. Select opencode, copilot, or claude for native repository execution (openai supports explicit text tasks only), and update docs/engine-config.json or FORGE_ENGINE_HARNESS. Existing .workforce artifacts are preserved.");
     default:
-      console.error(`Unknown harness: '${name}'. Choose opencode, copilot, claude, openai, or stub.`);
+      console.error(`Unknown harness: '${name}'. Choose opencode, copilot, copilot-sdk, claude, openai, or stub.`);
       process.exit(1);
   }
 }
@@ -234,7 +238,7 @@ function buildOptions(
   const sessionScope = resolveSessionScope(args);
   if (sessionScope === "phase") {
     if (!harness.sessionStrategy) {
-      throw new Error(`--session-scope phase is not supported by harness '${harness.name}'. It requires a harness that can resume a conversation (opencode, copilot, claude).`);
+      throw new Error(`--session-scope phase is not supported by harness '${harness.name}'. It requires a harness that can resume a conversation (opencode, copilot, copilot-sdk, claude).`);
     }
     const requestedConcurrency = Number(flag(args, "--concurrency") ?? process.env["FORGE_ENGINE_CONCURRENCY"] ?? "1");
     if (Number.isFinite(requestedConcurrency) && requestedConcurrency > 1) {

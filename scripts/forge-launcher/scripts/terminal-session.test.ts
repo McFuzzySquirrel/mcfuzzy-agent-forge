@@ -68,6 +68,7 @@ async function setup(
   const resolveCommand = async (request: TerminalStartRequest, repoRoot: string): Promise<TerminalCommand> => {
     assert.equal(repoRoot, fixtureRepo);
     if (request.mode === "harness") return { cli: "opencode", args: ["mini"] };
+    if (request.mode === "sdk-prd") return { cli: "copilot-sdk", args: ["sdk-authoring-cli.js"] };
     return { cli: "copilot", args: ["-i", request.prompt ?? ""] };
   };
   const sessions = attachTerminalSession(server, {
@@ -121,6 +122,18 @@ function receive(socket: WebSocket, type: string): Promise<Record<string, unknow
     socket.on("error", onError);
   });
 }
+
+test("SDK authoring launches the fixed Node entry point, not a client-supplied command", async (t) => {
+  const { socket: createSocket, spawned } = await setup(t);
+  const client = createSocket();
+  await once(client, "open");
+  const started = receive(client, "started");
+  client.send(JSON.stringify({ type: "start", mode: "sdk-prd", command: "sh", args: ["-c", "echo bad"] }));
+  assert.equal((await started).cli, "copilot-sdk");
+  assert.deepEqual(spawned, [{ cli: process.execPath, args: ["sdk-authoring-cli.js"], cwd: fixtureRepo, pwd: fixtureRepo }]);
+  client.close();
+  await once(client, "close");
+});
 
 test("terminal WebSocket requires the Console token and same-origin browser", async (t) => {
   const { socket } = await setup(t);
