@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { handleRpc, repoRootFromArgs, type RpcResponse } from "./mcp-server.ts";
 import { tempDir } from "./test-support.ts";
@@ -115,7 +115,7 @@ test("unknown methods and notifications follow JSON-RPC", (t) => {
 });
 
 test("repoRootFromArgs honors --repo and FORGE_REPO", () => {
-  assert.equal(repoRootFromArgs(["--repo", "/tmp/example"]), "/tmp/example");
-  assert.equal(repoRootFromArgs([], { FORGE_REPO: "/tmp/other" }), "/tmp/other");
+  assert.equal(repoRootFromArgs(["--repo", "/tmp/example"]), resolve("/tmp/example"));
+  assert.equal(repoRootFromArgs([], { FORGE_REPO: "/tmp/other" }), resolve("/tmp/other"));
   assert.throws(() => repoRootFromArgs(["--repo", "--bad"]), /requires a path/);
 });
