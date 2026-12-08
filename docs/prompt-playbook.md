@@ -1,5 +1,11 @@
 # MyForge Prompt Playbook
 
+> **Most users do not need this playbook.** Run `forge-launcher go` in a
+> terminal or `/forge` in an agent session; both detect the current stage and
+> give you the single next action. Keep this page as the **manual/advanced
+> reference** for driving each stage yourself, for harnesses that do not
+> auto-invoke skills, and for troubleshooting the exact prompts.
+
 > **Two paths.** This playbook covers the terminal/agent-session path. For the
 > browser path, see the [Forge Console user guide](forge-console-user-guide.md).
 > Both write the same `docs/` artifacts and can be mixed.

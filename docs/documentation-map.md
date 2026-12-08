@@ -53,7 +53,7 @@ one.
 | [`docs/forge-console.md`](forge-console.md) | Forge Console capabilities and operation. | Console routes, controls, setup, or user workflows change. |
 | [`docs/forge-console-user-guide.md`](forge-console-user-guide.md) | Step-by-step Console walkthrough. | A user-facing Console workflow changes. |
 | [`docs/forge-console-screenshots.md`](forge-console-screenshots.md) | Visual tour and current UI captures. | Significant UI layout or interaction changes make screenshots stale. |
-| [`docs/prompt-playbook.md`](prompt-playbook.md) | Interactive launcher prompts and expected answers. | Prompt wording, order, defaults, or onboarding behavior changes. |
+| [`docs/prompt-playbook.md`](prompt-playbook.md) | Manual/advanced per-stage prompts and expected answers; the primary path is `forge-launcher go` / `/forge`. | Prompt wording, order, defaults, or onboarding behavior changes. |
 | [`docs/running-with-local-models.md`](running-with-local-models.md) | Local-model setup and operation. | Local model providers, configuration, or supported execution paths change. |
 | [`docs/running-with-freehand.md`](running-with-freehand.md) | Freehand bootstrap, repository trust, the single-loop profile, and the `freehand` engine adapter. | Freehand support, adapter behavior, or the execution profile changes. |
 

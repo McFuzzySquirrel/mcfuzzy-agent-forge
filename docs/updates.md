@@ -4,6 +4,20 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.136
+
+### Fix the grilling handoff opening the wrong CLI
+
+- `forge-launcher go --harness freehand` now opens Freehand for
+  `/forge-grill-idea` and any other Forge skill handoff, instead of falling back
+  to the `.agents` generic CLI (opencode). Non-Forge commands still use the
+  repository harness CLI. Added a regression test for the Freehand grilling
+  handoff.
+- Clarified that the prompt playbook is the manual/advanced reference; the
+  primary path is `forge-launcher go` / `/forge`.
+
+---
+
 ## December 2026 - v3.135
 
 ### Refresh the forge-launcher command help

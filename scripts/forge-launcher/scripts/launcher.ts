@@ -2638,41 +2638,48 @@ function printMonitorCommands(): void {
 }
 
 async function openCliFor(cmd: string): Promise<void> {
+  const skill = skillNameFromMsg(cmd);
+  const stage = authoringStageForSkill(skill);
+  // Any Forge skill is an authoring-session command; only non-Forge commands
+  // should fall back to the repository harness CLI. Without this, a command
+  // with no stage (notably /forge-grill-idea) opened the harness's default CLI
+  // (opencode for `.agents`) even when the project selected Freehand.
+  const isForgeCommand = skill === "forge" || skill.startsWith("forge-");
+
   // A dry run prints commands instead of opening anything. Without this a dry run
   // (including the automated suite's) spawns a real detached terminal per stage,
   // and those detached `bash → cli` chains hold their stdio open indefinitely.
   if (state.options.dryRun) {
     warn("Dry-run: not opening an interactive session.");
-    command(await authoringHandoffCmdFor(cmd));
+    if (isForgeCommand) command(await authoringInteractiveCmdFor(cmd));
+    else {
+      const { cli, args } = harnessCliForHarness(state.harness);
+      command(`cd "${state.repoDir}" && ${cli} ${args.join(" ")}`);
+    }
     return;
   }
-  const stage = authoringStageForSkill(skillNameFromMsg(cmd));
-  if (stage) {
+
+  if (stage || isForgeCommand) {
     const runner = headlessRunner();
     if (runner === "stub") { command(await headlessCmdFor(cmd)); return; }
-    const invocation = await resolveAuthoringModel(state.repoDir, stage, runner, state.options.models, state.env, state.options.dependencies?.inventoryProbe);
-    // OpenCode only: its root command has no `--model`, so the bare
-    // `opencode --model <id>` this used to build never started, and the session
-    // had to be handed the prompt explicitly. `interactiveAuthoringArgv` maps it
-    // onto `opencode mini`, the one interactive surface that takes both. copilot
-    // and claude keep the bare session plus a printed command — they work, and
-    // queueing their prompt here would newly auto-approve permissions via
-    // `--yolo` in a path that has always asked.
-    // OpenCode and Freehand both take the stage message on the interactive
-    // command line; Copilot and Claude keep their bare session plus a printed
-    // command. `interactiveAuthoringArgv` owns that mapping.
+    const invocation = stage
+      ? await resolveAuthoringModel(state.repoDir, stage, runner, state.options.models, state.env, state.options.dependencies?.inventoryProbe)
+      : undefined;
+    // OpenCode and Freehand take the message on the interactive command line;
+    // Copilot and Claude keep their bare session plus a printed command.
     const messageArgv = runner === "opencode" || runner === "freehand";
     const args = messageArgv
-      ? interactiveAuthoringArgv(runner, cmd, invocation.effectiveModel)
-      : invocation.effectiveModel ? ["--model", invocation.effectiveModel] : [];
+      ? interactiveAuthoringArgv(runner, cmd, invocation?.effectiveModel)
+      : invocation?.effectiveModel ? ["--model", invocation.effectiveModel] : [];
     const launched = await launchCliInTerminal(runner, state.repoDir, args);
-    if (!launched) warn(`Could not open the authoring terminal. Run: ${await authoringHandoffCmdFor(cmd)}`);
-    authoringEvent("authoring.handoff", { stage, ...invocation, argv: args });
+    if (!launched) warn(`Could not open the authoring terminal. Run: ${await authoringInteractiveCmdFor(cmd)}`);
+    authoringEvent("authoring.handoff", { ...(invocation ? { stage, ...invocation } : { skill }), argv: args });
     if (messageArgv) command(formatRunnerCommand(runner, args));
     else out(`    Then run only this stage: ${cmd}`);
     out("    Continue with forge-launcher resume to select the next stage's model independently.");
     return;
   }
+
   const { cli, args } = harnessCliForHarness(state.harness);
   const launched = await launchCliInTerminal(cli, state.repoDir, args);
   if (launched) ok(`${cli} launched in a separate terminal.`);

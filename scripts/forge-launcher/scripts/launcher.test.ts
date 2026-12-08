@@ -468,6 +468,27 @@ test("non-interactive resume prints an interactive OpenCode requirements command
   assert.doesNotMatch(out, /--dir/);
 });
 
+test("resume dry-run grilling opens the Freehand authoring runner, not opencode", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".agents"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA tiny thing.\n");
+  fs.writeFileSync(path.join(repo, "docs", "authoring-config.json"), JSON.stringify({ version: 1, models: {}, runner: "freehand" }));
+  const env = { ...process.env };
+  delete env.FORGE_RUN_WITH;
+  const { code, out } = await captureStdout(() => runResume({
+    repo,
+    dryRun: true,
+    env,
+    dependencies: { promptSelect: async () => "grill" },
+  }));
+  assert.equal(code, 0, out);
+  assert.match(out, /freehand "\/forge-grill-idea/, out);
+  assert.doesNotMatch(out, /opencode/, out);
+});
+
 test("resume dry-run prints an interactive authoring command", async (t) => {
   const repo = tmpDir();
   execFileSync("git", ["init", "-q", repo]);
