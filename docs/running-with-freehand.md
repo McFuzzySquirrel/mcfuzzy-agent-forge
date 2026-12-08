@@ -220,14 +220,17 @@ engine.
   execution file instead of dispatching to a sub-agent. The team still shapes
   the work, but it is context, not concurrency.
 - **Slash commands.** `/forge-build-prd` and friends are instructions the agent
-  reads, not a guaranteed command palette. The dispatcher handles the sequencing.
+  reads, not a guaranteed command palette. Stage skills carry
+  `disable-model-invocation: true`, so Freehand's model sees only `/forge`; the
+  dispatcher names the stage paths and handles the sequencing.
 - **Phase-scoped sub-agent delegation.** `--session-scope phase` reuses one
   conversation. For Freehand the engine skips the `project-orchestrator` lead and
   runs each task directly under its owner persona, because Freehand cannot
   delegate to named sub-agents. Task scope remains the default.
-- **Parallel runs.** `--concurrency` above 1 starts independent Freehand
-  processes in separate worktrees. It works, but sessions and provider rate
-  limits are independent; start sequential.
+- **Parallel runs.** The adapter declares concurrency support, so
+  `--concurrency` above 1 starts independent Freehand processes in separate
+  worktrees. It works, but each process is a separate session with independent
+  provider rate limits; start sequential.
 
 ---
 
