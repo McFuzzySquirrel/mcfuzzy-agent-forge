@@ -12,6 +12,7 @@ import {
   engineDetachedCommand,
   featureTaskIds,
   headlessSkillMsg,
+  ideaLooksThin,
   runResume,
   snapshotFeatureIncrementFiles,
 } from "./launcher.ts";
@@ -522,6 +523,33 @@ test("go non-interactive hands off PRD authoring instead of drafting", async (t)
   assert.match(out, /opencode "mini" "--prompt"/);
   assert.doesNotMatch(out, /opencode run --auto/);
   assert.ok(!fs.existsSync(path.join(repo, "docs", "PRD.md")), out);
+});
+
+test("ideaLooksThin is true for short ideas without source or research", (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA thing.\n");
+  assert.equal(ideaLooksThin(repo), true);
+  fs.mkdirSync(path.join(repo, "docs", "research"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "research", "notes.md"), "x".repeat(300));
+  assert.equal(ideaLooksThin(repo), false);
+});
+
+test("go --grill non-interactive hands off to forge-grill-idea instead of the PRD", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".opencode"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA tiny thing.\n");
+  const { code, out } = await runCli(["go", "--repo", repo, "--non-interactive", "--grill"], { FORGE_RUN_WITH: "opencode" });
+  assert.equal(code, 0, out);
+  assert.match(out, /\/forge-grill-idea/);
+  // Bootstrap lists every stage skill file, so only the queued handoff must
+  // avoid the direct PRD command.
+  assert.doesNotMatch(out, /"\/forge-build-prd/);
+  assert.match(out, /forge-launcher go/);
 });
 
 test("go --harness freehand in an empty directory selects the Freehand profile", async () => {

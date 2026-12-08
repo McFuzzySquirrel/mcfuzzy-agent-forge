@@ -4,6 +4,19 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.133
+
+### Recommend idea grilling before the PRD
+
+- `forge-launcher go` now recommends `/forge-grill-idea` when the captured idea
+  is short and there is no substantial research or source, defaulting the
+  interactive PRD menu to "grill first" in that case.
+- Added `forge-launcher go --grill` to hand off to the grilling step explicitly,
+  including in non-interactive mode. Grilling remains optional and is never
+  forced. The `/forge` dispatcher gives the same guidance.
+
+---
+
 ## December 2026 - v3.132
 
 ### Make Freehand a first-class authoring and execution profile

@@ -33,7 +33,7 @@ Usage:
                             [--stop] [--pause]
   forge-launcher resume [--repo <path>] [--non-interactive] [--dry-run]
   forge-launcher go [--repo <path>] [--harness <agents|freehand|github|claude|opencode>]
-                     [--non-interactive] [--dry-run]
+                     [--non-interactive] [--dry-run] [--grill]
   forge-launcher draft-prd [--repo <path>]      # reports the interactive PRD handoff (ADR-060)
   forge-launcher draft-existing-prd [--repo <path>] # reports the interactive PRD handoff
   forge-launcher draft-team [--repo <path>]     # headless: PRD → agent team
@@ -274,7 +274,7 @@ async function main(): Promise<number> {
     return runCompileManifest(repoDir, options);
   }
   if (args[0] === "go") {
-    const opts = { repo: undefined as string | undefined, nonInteractive: false, dryRun: false, harness: undefined as "agents" | "github" | "claude" | "opencode" | undefined, engineHarness: undefined as string | undefined };
+    const opts = { repo: undefined as string | undefined, nonInteractive: false, dryRun: false, grill: false, harness: undefined as "agents" | "github" | "claude" | "opencode" | undefined, engineHarness: undefined as string | undefined };
     const rest = args.slice(1);
     for (let i = 0; i < rest.length; i++) {
       const a = rest[i];
@@ -286,6 +286,8 @@ async function main(): Promise<number> {
         opts.nonInteractive = true;
       } else if (a === "--dry-run") {
         opts.dryRun = true;
+      } else if (a === "--grill") {
+        opts.grill = true;
       } else if (a === "--harness") {
         const value = rest[++i];
         // `freehand` selects the generic `.agents` root Freehand reads and makes

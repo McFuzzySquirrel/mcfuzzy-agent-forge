@@ -104,7 +104,7 @@ manual opening. Headless and CI workflows do not require it.
 npx forge-launcher@beta [--non-interactive] [--headless] [--draft] [--dry-run] [--debug]
                               [--runner <copilot|opencode|claude|freehand|inherit>]
 npx forge-launcher@beta go [--repo <path>] [--harness agents|freehand|github|claude|opencode]
-                              [--non-interactive] [--dry-run]
+                              [--non-interactive] [--dry-run] [--grill]
 npx forge-launcher@beta bootstrap [TARGET_DIR] [--harness agents|freehand|github|claude|opencode] [--force]
 npx forge-launcher@beta bootstrap [TARGET_DIR] ... [--init-git]
                               [--runner <copilot|opencode|claude|freehand|inherit>]
@@ -228,6 +228,9 @@ forge-launcher go --repo /path/to/project --non-interactive   # print the exact 
   manifest and starts (or resumes) the detached workflow engine.
 - With `--non-interactive` it never executes; it prints state and the exact
   next commands, so it is safe for CI.
+- `--grill` hands off to `/forge-grill-idea` before the PRD, and interactive
+  `go` recommends grilling when `docs/IDEA.md` is short and there is no
+  substantial research or source. Grilling is optional; it is never forced.
 
 Inside an agent harness, the equivalent single entry point is the `/forge`
 dispatcher skill, which reads the same repository state and reports or runs one

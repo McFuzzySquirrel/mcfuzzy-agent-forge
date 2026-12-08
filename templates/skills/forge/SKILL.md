@@ -38,8 +38,8 @@ skill paths.
 | # | Signal (check these) | Stage | Owning skill / action |
 |---|---|---|---|
 | 1 | No harness root (`HARNESS_ROOT`) exists | bootstrap | `forge-launcher bootstrap . --harness <name>` (or `forge-launcher go`) |
-| 2 | No `docs/IDEA.md`, no `docs/requirements-source.md`, no `docs/PRD.md` | idea | Capture the idea (or `/forge-grill-idea` first to sharpen it) |
-| 3 | No `docs/PRD.md` + `docs/features/*.md` | PRD | `/forge-build-prd` (interactive - **never headless**) |
+| 2 | No `docs/IDEA.md`, no `docs/requirements-source.md`, no `docs/PRD.md` | idea | Capture the idea; if it is one or two sentences, offer `/forge-grill-idea` first to sharpen it |
+| 3 | No `docs/PRD.md` + `docs/features/*.md` | PRD | If the idea looks thin, `/forge-grill-idea` first; otherwise `/forge-build-prd` (interactive - **never headless**) |
 | 4 | No generated agents in `HARNESS_ROOT/agents/` (beyond forge templates) | agent team | `/forge-build-agent-team` |
 | 5 | `docs/authoring-state.json` has no complete `skills` stage (or no `SKILL-CANDIDATES.json` handoff) | project skills | `/forge-build-project-skills` (or `forge-launcher draft-skills`) |
 | 6 | No `docs/EXECUTION-MANIFEST.json` | manifest | `forge-execution-adapter compile` (or `forge-launcher compile-manifest`) |
@@ -48,6 +48,11 @@ skill paths.
 
 `HARNESS_ROOT` is whichever of `.agents`, `.github`, `.claude`, `.opencode`
 exists (bootstrap chooses one). If none exists, the stage is bootstrap.
+
+Grilling is optional, never forced: `forge-launcher go --grill` explicitly hands
+off to `/forge-grill-idea` before the PRD, and interactive `go` recommends it
+when the idea is short and no substantial research or source exists.
+
 
 ### Freehand
 
