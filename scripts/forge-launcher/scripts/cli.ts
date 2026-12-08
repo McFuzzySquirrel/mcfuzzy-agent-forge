@@ -15,11 +15,17 @@ import { checkForUpdate, printUpdateNotice } from "./update-check.ts";
 
 const USAGE = `forge-launcher - One command from zero to auto-build
 
+Start here:
+  forge-launcher go                     # drive a repo or empty dir to its next checkpoint
+  forge-launcher go --harness freehand  # Freehand authoring + execution profile
+  forge-launcher console                # local web UI
+  /forge                                # in an agent session (after bootstrap)
+
 Usage:
   forge-launcher [options]
   forge-launcher help
   forge-launcher bootstrap [TARGET_DIR] [--harness agents|freehand|github|claude|opencode] [--force] [--init-git]
-                           [--runner copilot|opencode|claude|inherit]
+                           [--runner copilot|opencode|claude|freehand|inherit]
   forge-launcher console [--repo <path>] [--port <n>] [--external-origin <https-origin>] [--no-open]
   forge-launcher engine-run [--repo <path>] [--harness <h>] [--granularity <fine|coarse>]
                             [--concurrency <n>] [--task-timeout-ms <ms>] [--max-retries <n>]
@@ -30,7 +36,7 @@ Usage:
                             [--auto-commit|--no-auto-commit] [--commit-message-template <tmpl>]
                             [--execution-mode <auto|manual>] [--selection-scope <single|range|list>]
                             [--selected-tasks <id,id,...>] [--stop] [--pause]
-                            [--stop] [--pause]
+                            # harness: opencode | copilot | claude | freehand | openai | stub
   forge-launcher resume [--repo <path>] [--non-interactive] [--dry-run]
   forge-launcher go [--repo <path>] [--harness <agents|freehand|github|claude|opencode>]
                      [--non-interactive] [--dry-run] [--grill]
@@ -39,8 +45,8 @@ Usage:
   forge-launcher draft-team [--repo <path>]     # headless: PRD → agent team
   forge-launcher draft-skills [--repo <path>]   # headless: skill candidates → project skills
   forge-launcher authoring-config [--repo <path>] [--prd-model <id|inherit>] [--team-model <id|inherit>] [--skills-model <id|inherit>]
-                                  [--runner <copilot|opencode|claude|inherit>]
-  forge-launcher authoring-models [--repo <path>] [--runner copilot|opencode|claude] [--refresh]
+                                  [--runner <copilot|opencode|claude|freehand|inherit>]
+  forge-launcher authoring-models [--repo <path>] [--runner copilot|opencode|claude|freehand] [--refresh]
   forge-launcher feature-prd [--repo <path>] [--prompt <text>] # author in docs/features/
   forge-launcher feature-increment [--repo <path>] [--prompt <text>] [--run] # author, update team, compile, optionally run
   forge-launcher feature-increment-continue [--repo <path>] # update team and compile after interactive feature authoring
@@ -55,11 +61,12 @@ Launcher options:
   --prd-model <id|inherit>     Select the PRD authoring model.
   --team-model <id|inherit>    Select the team authoring model.
   --skills-model <id|inherit>  Select the skills authoring model.
-  --runner <copilot|opencode|claude|inherit>
+  --runner <copilot|opencode|claude|freehand|inherit>
                       Select the authoring runner (inherit uses the harness rule).
   --non-interactive   Skip all interactive prompts (requires env vars; see docs/forge-launcher.md).
   --headless          Drive the queued skill directly from the terminal via
-                      'opencode run --auto' or 'copilot -p --yolo' instead of opening a CLI.
+                      'opencode run --auto', 'claude -p', 'copilot -p --yolo', or
+                      'freehand -p' instead of opening a CLI.
                       Stops with a handoff when no PRD exists; the PRD is never
                       authored headlessly (ADR-060).
   --draft             Pre-answer "yes" to the optional auto-draft stages (agent team
@@ -71,6 +78,14 @@ Launcher options:
 
 Model and runner flags are saved to docs/authoring-config.json when creating a project.
 On draft/feature/resume subcommands they override only that invocation.
+
+Go options:
+  --repo <path>        Repository to advance (default: current directory).
+  --harness <name>     Bootstrap root. 'freehand' selects .agents and persists the
+                       Freehand authoring runner + engine harness.
+  --grill              Hand off to /forge-grill-idea before the PRD (optional).
+  --non-interactive    Print state and the exact next commands; never executes.
+  --dry-run            Print actions without writing.
 
 engine-run control:
   --stop              Stop a running detached engine after the current task
@@ -105,7 +120,8 @@ Retire options:
 Forge skills run with FORGE_HEADLESS=1 so their headless gate fires
 deterministically. Requirements stages (PRD, feature documents, legacy
 conversion) are never run headlessly: FORGE_HEADLESS is withheld from them and
-they report an interactive handoff instead. Set FORGE_RUN_WITH=stub (plus
+they report an interactive handoff instead. Authoring runners are copilot,
+opencode, claude, and freehand; set FORGE_RUN_WITH to one, or to stub (plus
 FORGE_STUB_NOOP=1) to run the authoring stages offline against canned artifacts.
 `;
 
@@ -167,6 +183,12 @@ async function main(): Promise<number> {
       const changed = Object.keys(models).length > 0 || requestedRunner !== undefined;
       process.stdout.write(`${JSON.stringify(changed ? saveAuthoringConfig(repo, config) : config, null, 2)}\n`);
     }
+    return 0;
+  }
+
+  // `forge-launcher <subcommand> --help` prints the shared command reference.
+  if (args.length > 1 && (args[1] === "-h" || args[1] === "--help")) {
+    process.stdout.write(USAGE);
     return 0;
   }
 
@@ -290,7 +312,7 @@ async function main(): Promise<number> {
         opts.grill = true;
       } else if (a === "--harness") {
         const value = rest[++i];
-        // `freehand` selects the generic `.agents` root Freehand reads and makes
+        // 'freehand' selects the generic `.agents` root Freehand reads and makes
         // Freehand the engine executor for this project.
         if (value === "freehand") { opts.harness = "agents"; opts.engineHarness = "freehand"; }
         else if (!value || !["agents", "github", "claude", "opencode"].includes(value)) {

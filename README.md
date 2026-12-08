@@ -7,7 +7,7 @@
 
 > MyForge turns an idea into a reviewed PRD, a specialist agent team, and an autonomous build.
 
-**Latest: v3.134** — see [docs/updates.md](docs/updates.md) for release notes.
+**Latest: v3.135** — see [docs/updates.md](docs/updates.md) for release notes.
 
 MyForge is a PRD-first workflow for turning product requirements into working software. It combines structured planning, agent-based implementation, and execution orchestration in one path so a project can move from concept to build without losing the review checkpoints that matter.
 
@@ -20,6 +20,19 @@ Generated agents can declare relevant project procedures with
 [agent-to-skill associations](docs/agent-skill-associations.md). The same
 design is documented as a [portable pattern](docs/patterns/agent-skill-associations.md)
 for projects that do not use MyForge.
+
+## Start here
+
+New to MyForge? You only need one command per surface:
+
+| You want to... | Run |
+|---|---|
+| Drive a repo (or an empty directory) from where it is to the next checkpoint | **`forge-launcher go`** |
+| Use the Freehand profile (authoring + execution) | **`forge-launcher go --harness freehand`** |
+| Use the browser UI | **`forge-launcher console`** |
+| Work inside an agent session | **`/forge`** (after bootstrap) |
+
+`go` bootstraps MyForge if needed, captures the idea, stops only at the interactive PRD review, then derives the team, project skills, and manifest and starts the build. Re-run the same command at any time to continue.
 
 ## Highlights
 

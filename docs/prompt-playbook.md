@@ -4,6 +4,10 @@
 > browser path, see the [Forge Console user guide](forge-console-user-guide.md).
 > Both write the same `docs/` artifacts and can be mixed.
 
+> **Start here:** if you remember only one thing, run `/forge` in a session or
+> `forge-launcher go` in a terminal. Both detect the current stage and tell you
+> the single next action.
+
 A step-by-step command and prompt reference for anyone bootstrapping a new project with MyForge. Copy-paste each command or prompt in sequence.
 
 ---

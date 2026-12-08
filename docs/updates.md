@@ -4,6 +4,22 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.135
+
+### Refresh the forge-launcher command help
+
+- The help now lists `freehand` in every `--runner` choice, documents the `go`
+  options (`--harness`, `--grill`, `--non-interactive`, `--dry-run`), enumerates
+  the engine harnesses (`opencode`, `copilot`, `claude`, `freehand`, `openai`,
+  `stub`), and mentions `freehand -p` in the `--headless` path.
+- Subcommands accept `--help` / `-h` and print the shared reference, and a
+  duplicated `--stop/--pause` line was removed.
+- Added a "Start here" block to the README and the CLI help with the four
+  simplest entry points: `forge-launcher go`, the Freehand profile, the Console,
+  and `/forge`.
+
+---
+
 ## December 2026 - v3.134
 
 ### Add a run-path test guide
