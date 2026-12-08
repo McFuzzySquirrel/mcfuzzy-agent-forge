@@ -4,6 +4,18 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.137
+
+### Add a deterministic "next action" report
+
+- Added `forge-launcher next [--repo <path>] [--json]`, a read-only report of
+  the current stage, whether the idea is thin (grilling recommended), and the
+  single next command. `/forge` now runs it first, so the dispatcher and the
+  terminal driver cannot disagree about recommending grilling before the PRD.
+- Documented it in the launcher reference, prompt playbook, and Freehand guide.
+
+---
+
 ## December 2026 - v3.136
 
 ### Fix the grilling handoff opening the wrong CLI

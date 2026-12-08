@@ -115,6 +115,7 @@ npx forge-launcher@beta engine-run [--repo <path>] [--harness <h>] [--concurrenc
                               [--log-harness-activity|--no-log-harness-activity]
                               [--auto-commit|--no-auto-commit] [--commit-message-template <tmpl>]
 npx forge-launcher@beta resume [--repo <path>] [--non-interactive] [--dry-run]
+npx forge-launcher@beta next [--repo <path>] [--json]
 npx forge-launcher@beta console [--repo <path>] [--port <n>] [--external-origin <https-origin>] [--no-open]
 npx forge-launcher@beta draft-prd --repo <path> [model flags]
 npx forge-launcher@beta draft-existing-prd --repo <path> [model flags]
@@ -235,6 +236,19 @@ forge-launcher go --repo /path/to/project --non-interactive   # print the exact 
 Inside an agent harness, the equivalent single entry point is the `/forge`
 dispatcher skill, which reads the same repository state and reports or runs one
 next action at a time.
+
+### Next action (`next`)
+
+`forge-launcher next` is a read-only report of the single next action:
+
+```bash
+forge-launcher next --repo /path/to/project
+forge-launcher next --repo /path/to/project --json
+```
+
+It prints the detected stage, whether the idea is thin (grilling recommended),
+and the exact command to run. `/forge` uses the `--json` form so the dispatcher
+and the terminal driver cannot disagree. It never modifies the repository.
 
 ### Draft (auto-author) mode
 

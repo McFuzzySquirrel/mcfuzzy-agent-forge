@@ -2841,6 +2841,113 @@ async function runResumeInternal(opts: ResumeOptions = {}): Promise<number> {
   return 0;
 }
 
+export interface NextOptions {
+  repo?: string;
+  json?: boolean;
+}
+
+interface NextReport {
+  version: 1;
+  repo: string;
+  harness: string;
+  stage: "repository" | "bootstrap" | "idea" | "prd" | "team" | "skills" | "manifest" | "build" | "done";
+  thinIdea: boolean;
+  next: string;
+  reason?: string;
+}
+
+/**
+ * Read-only "what is the single next action?" report. The `/forge` dispatcher
+ * runs this instead of judging the stage and the thin-idea heuristic itself, so
+ * the skill and the terminal driver cannot disagree.
+ */
+async function runNextInternal(opts: NextOptions = {}): Promise<number> {
+  const repoDir = opts.repo ? path.resolve(opts.repo) : detectRepoRoot();
+  const emit = (report: NextReport): number => {
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    } else {
+      step("MyForge next");
+      out("");
+      out(`  Repository : ${link(repoDir)}`);
+      out(`  Harness    : ${report.harness}`);
+      out(`  Stage      : ${report.stage}`);
+      if (report.stage === "prd") {
+        out(`  Idea       : ${report.thinIdea ? "thin - grilling recommended" : "detailed"}`);
+      }
+      out(`  Next       : ${report.next}`);
+      if (report.reason) out(`  Why        : ${report.reason}`);
+      out("");
+    }
+    return 0;
+  };
+
+  const base = { version: 1 as const, repo: repoDir };
+  if (!fs.existsSync(path.join(repoDir, ".git"))) {
+    return emit({ ...base, harness: "-", stage: "repository", thinIdea: false,
+      next: `cd "${repoDir}" && git init && forge-launcher go --harness <name>`,
+      reason: "Not a git repository yet. Initialize one here, or run forge-launcher from a parent directory." });
+  }
+
+  setupStateForRepo(repoDir);
+  const harness = harnessRootDir();
+  const harnessLabel = state.harnessLabel;
+
+  if (!fs.existsSync(path.join(repoDir, harness))) {
+    return emit({ ...base, harness: harnessLabel, stage: "bootstrap", thinIdea: false,
+      next: `forge-launcher bootstrap . --harness ${state.harness}`,
+      reason: "MyForge templates are not bootstrapped in this harness root." });
+  }
+
+  const thinIdea = ideaLooksThin(repoDir);
+  if (!hasIdeaOrSource() && !hasPrd()) {
+    return emit({ ...base, harness: harnessLabel, stage: "idea", thinIdea,
+      next: "forge-launcher go",
+      reason: "No docs/IDEA.md or docs/requirements-source.md yet." });
+  }
+
+  if (!hasPrd()) {
+    return emit({ ...base, harness: harnessLabel, stage: "prd", thinIdea,
+      next: await authoringInteractiveCmdFor(thinIdea ? GRILL_IDEA_INVOCATION : prdAuthoringInvocation()),
+      reason: thinIdea
+        ? "The idea is short and there is no substantial research/source; ask the user whether to grill it first."
+        : "A reviewed docs/PRD.md plus docs/features/*.md is required before derivation." });
+  }
+
+  if (!hasGeneratedTeam()) {
+    return emit({ ...base, harness: harnessLabel, stage: "team", thinIdea,
+      next: await authoringInteractiveCmdFor(buildTeamPrompt(prdSourceForTeam(), state.harness)),
+      reason: "No generated project agents yet." });
+  }
+
+  const readiness = authoringReadiness(repoDir, harness);
+  if (!readiness.ready) {
+    const stage = readiness.nextStage === "skills" ? "skills" : readiness.nextStage === "team" ? "team" : "prd";
+    const next = stage === "skills"
+      ? await authoringInteractiveCmdFor(buildSkillsPrompt())
+      : stage === "team"
+        ? await authoringInteractiveCmdFor(buildTeamPrompt(prdSourceForTeam(), state.harness))
+        : await authoringInteractiveCmdFor(prdAuthoringInvocation());
+    return emit({ ...base, harness: harnessLabel, stage, thinIdea, next, reason: readiness.reason });
+  }
+
+  if (!fs.existsSync(path.join(repoDir, "docs", "EXECUTION-MANIFEST.json"))) {
+    return emit({ ...base, harness: harnessLabel, stage: "manifest", thinIdea,
+      next: `npx forge-launcher compile-manifest --repo "${repoDir}"`,
+      reason: "The execution manifest has not been compiled." });
+  }
+
+  const engine = readEngineState();
+  if (engine?.status === "complete") {
+    return emit({ ...base, harness: harnessLabel, stage: "done", thinIdea,
+      next: `tail -f "${path.join(repoDir, "docs", "PROGRESS.md")}"`,
+      reason: "The workflow run is complete." });
+  }
+  return emit({ ...base, harness: harnessLabel, stage: "build", thinIdea,
+    next: `npx forge-launcher engine-run --repo "${repoDir}" --harness ${state.engineConfig.harness} --yes`,
+    reason: engine ? `Engine status: ${engine.status ?? "unknown"}.` : "No workflow run yet." });
+}
+
 /** Chooses a harness for bootstrapping a repository that has no Forge root yet. */
 async function goBootstrapHarness(opts: ResumeOptions): Promise<HarnessName> {
   if (opts.harness) return opts.harness;
@@ -3080,6 +3187,9 @@ export function runResume(options: ResumeOptions = {}): Promise<number> {
 }
 export function runGo(options: ResumeOptions = {}): Promise<number> {
   return withLauncherSession(options, () => runGoInternal(options));
+}
+export function runNext(options: NextOptions = {}): Promise<number> {
+  return withLauncherSession({}, () => runNextInternal(options));
 }
 export function runLauncher(options: LauncherOptions = {}): Promise<number> {
   return withLauncherSession(options, () => runLauncherInternal(options));

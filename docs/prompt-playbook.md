@@ -488,6 +488,7 @@ Only modify skills I've approved in the audit report.
 |------|-----------------|
 | **One-command driver (terminal)** | `forge-launcher go --repo <path>` |
 | **One-command driver (in-session)** | `/forge` (detects the stage and runs or reports the next action) |
+| **What is next?** | `forge-launcher next --json --repo .` |
 | **Sharpen the idea before the PRD** | `/forge-grill-idea` or `forge-launcher go --grill` |
 | **Build reviewed PRD from idea** | `@workspace /forge-build-prd I want to build [idea]` |
 | **Headless PRD from idea** | Not supported by design — requirements authoring is interactive only (ADR-060). A non-interactive `/forge-build-prd` run stops and reports the unanswered questions instead of inventing requirements. |

@@ -4,7 +4,7 @@ import { bootstrapCli } from "./bootstrap.ts";
 import { consoleCli } from "./console/cli.ts";
 import { engineRunCli } from "./engine-run.ts";
 import { fail } from "./format.ts";
-import { continueFeatureIncrement, runCompileManifest, runDraftExistingPrd, runDraftPrd, runDraftTeam, runDraftSkills, runFeaturePrd, runGo, runLauncher, runRederive, runResume } from "./launcher.ts";
+import { continueFeatureIncrement, runCompileManifest, runDraftExistingPrd, runDraftPrd, runDraftTeam, runDraftSkills, runFeaturePrd, runGo, runLauncher, runNext, runRederive, runResume } from "./launcher.ts";
 import { runRetire } from "./retire.ts";
 import { REDERIVE_STEPS, type RederiveStepId } from "./rederive-state.ts";
 import { AUTHORING_STAGES, isRunnerChoice, loadAuthoringConfig, saveAuthoringConfig, type AuthoringModels, type AuthoringOptions, type AuthoringRunnerChoice } from "./authoring-config.ts";
@@ -38,6 +38,7 @@ Usage:
                             [--selected-tasks <id,id,...>] [--stop] [--pause]
                             # harness: opencode | copilot | claude | freehand | openai | stub
   forge-launcher resume [--repo <path>] [--non-interactive] [--dry-run]
+  forge-launcher next [--repo <path>] [--json]
   forge-launcher go [--repo <path>] [--harness <agents|freehand|github|claude|opencode>]
                      [--non-interactive] [--dry-run] [--grill]
   forge-launcher draft-prd [--repo <path>]      # reports the interactive PRD handoff (ADR-060)
@@ -294,6 +295,22 @@ async function main(): Promise<number> {
     if (args[0] === "feature-increment") return (await import("./launcher.ts")).runFeatureIncrement(repoDir, featurePrompt, runIncrement, options);
     if (args[0] === "feature-increment-continue") return continueFeatureIncrement(repoDir, options);
     return runCompileManifest(repoDir, options);
+  }
+  if (args[0] === "next") {
+    let repo: string | undefined;
+    let json = false;
+    const rest = args.slice(1);
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      if (a === "--repo") {
+        const value = rest[++i];
+        if (!value || value.startsWith("--")) throw new Error("--repo requires a path.");
+        repo = value;
+      } else if (a === "--json") json = true;
+      else if (a === "-h" || a === "--help") { process.stdout.write(USAGE); return 0; }
+      else { fail(`Unknown option: ${a}`); process.stdout.write("\n" + USAGE); return 1; }
+    }
+    return runNext({ repo, json });
   }
   if (args[0] === "go") {
     const opts = { repo: undefined as string | undefined, nonInteractive: false, dryRun: false, grill: false, harness: undefined as "agents" | "github" | "claude" | "opencode" | undefined, engineHarness: undefined as string | undefined };

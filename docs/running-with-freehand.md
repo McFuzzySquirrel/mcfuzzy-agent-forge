@@ -121,8 +121,10 @@ forge-launcher go
 ```
 
 The `/forge` skill detects the current stage and gives exactly one next action.
-The only step that must be interactive is PRD authoring (ADR-060), which is a
-normal conversation in Freehand.
+You can ask for the same answer directly with `forge-launcher next --json --repo .`;
+it reports whether the idea is thin and whether grilling is recommended. The only
+step that must be interactive is PRD authoring (ADR-060), which is a normal
+conversation in Freehand.
 
 Because the profile records `runner: "freehand"`, the derivation stages also run
 on Freehand rather than opencode:

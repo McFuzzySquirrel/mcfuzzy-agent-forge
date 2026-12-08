@@ -573,6 +573,49 @@ test("go --grill non-interactive hands off to forge-grill-idea instead of the PR
   assert.match(out, /forge-launcher go/);
 });
 
+test("next reports a thin idea and recommends grilling with the Freehand runner", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".agents"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA tiny game.\n");
+  fs.writeFileSync(path.join(repo, "docs", "authoring-config.json"), JSON.stringify({ version: 1, models: {}, runner: "freehand" }));
+  const { code, out } = await runCli(["next", "--repo", repo, "--json"], {});
+  assert.equal(code, 0, out);
+  const report = JSON.parse(out) as { stage: string; thinIdea: boolean; next: string };
+  assert.equal(report.stage, "prd");
+  assert.equal(report.thinIdea, true);
+  assert.match(report.next, /freehand "\/forge-grill-idea/);
+});
+
+test("next does not recommend grilling for a detailed idea", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".agents"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), `# Idea\n\n${"detailed requirement ".repeat(40)}\n`);
+  const { code, out } = await runCli(["next", "--repo", repo, "--json"], {});
+  assert.equal(code, 0, out);
+  const report = JSON.parse(out) as { stage: string; thinIdea: boolean; next: string };
+  assert.equal(report.stage, "prd");
+  assert.equal(report.thinIdea, false);
+  assert.match(report.next, /\/forge-build-prd/);
+});
+
+test("next reports the idea stage when nothing has been captured", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, ".agents"), { recursive: true });
+  const { code, out } = await runCli(["next", "--repo", repo, "--json"], {});
+  assert.equal(code, 0, out);
+  const report = JSON.parse(out) as { stage: string; next: string };
+  assert.equal(report.stage, "idea");
+  assert.match(report.next, /forge-launcher go/);
+});
+
 test("go --harness freehand in an empty directory selects the Freehand profile", async () => {
   const parent = tmpDir();
   const empty = tmpDir();

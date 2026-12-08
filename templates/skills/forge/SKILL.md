@@ -31,6 +31,16 @@ only prints the one next action plus the command/prompt to run it.
 
 ## Detect the current stage
 
+Run `forge-launcher next --json --repo .` first. It returns the current `stage`,
+`thinIdea`, and a single `next` command. Follow it:
+
+- `thinIdea: true` means the idea is short and there is no substantial research
+  or source. **Ask the user** whether to grill it first; do not run the PRD
+  command until they answer.
+- Otherwise run or report the exact `next` command.
+
+Use the table below only when `forge-launcher` is unavailable.
+
 Read these in order; the first thing that is missing or incomplete is the
 current stage. Use the repo's harness root (`HARNESS_ROOT` below) for agent and
 skill paths.
@@ -39,7 +49,7 @@ skill paths.
 |---|---|---|---|
 | 1 | No harness root (`HARNESS_ROOT`) exists | bootstrap | `forge-launcher bootstrap . --harness <name>` (or `forge-launcher go`) |
 | 2 | No `docs/IDEA.md`, no `docs/requirements-source.md`, no `docs/PRD.md` | idea | Capture the idea; if it is one or two sentences, offer `/forge-grill-idea` first to sharpen it |
-| 3 | No `docs/PRD.md` + `docs/features/*.md` | PRD | If the idea looks thin, `/forge-grill-idea` first; otherwise `/forge-build-prd` (interactive - **never headless**) |
+| 3 | No `docs/PRD.md` + `docs/features/*.md` | PRD | If `next` reports `thinIdea`, ask, then `/forge-grill-idea`; otherwise `/forge-build-prd` (interactive - **never headless**) |
 | 4 | No generated agents in `HARNESS_ROOT/agents/` (beyond forge templates) | agent team | `/forge-build-agent-team` |
 | 5 | `docs/authoring-state.json` has no complete `skills` stage (or no `SKILL-CANDIDATES.json` handoff) | project skills | `/forge-build-project-skills` (or `forge-launcher draft-skills`) |
 | 6 | No `docs/EXECUTION-MANIFEST.json` | manifest | `forge-execution-adapter compile` (or `forge-launcher compile-manifest`) |
