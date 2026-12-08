@@ -1,6 +1,7 @@
 ---
 name: forge-skill-creator
 description: "Guide an agent through creating a new, well-structured Copilot skill from a rough idea. Runs a structured interview, applies the forge-skill-review quality rubric during scaffolding, and validates the output with forge-skill-review. Produces a ready-to-use skill package."
+disable-model-invocation: true
 ---
 
 # Skill: Create a New Copilot Skill

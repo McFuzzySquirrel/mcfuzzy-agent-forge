@@ -1,6 +1,7 @@
 ---
 name: forge-build-agent-team
 description: "Analyze a Product Requirements Document (PRD), PRD with Feature documents, or Feature PRD and generate a complete team of custom agents plus a persisted skill-candidate handoff. Use this skill when asked to create, scaffold, or design a development team from requirements documents."
+disable-model-invocation: true
 ---
 
 # Skill: Build a Custom Agent Team from a PRD

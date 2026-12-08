@@ -69,6 +69,7 @@ explicitly. The engine fails rather than silently switching roots.
 cd <harness-dir>/skills/forge-workflow-engine
 npm install
 npm run workflow-engine -- run --harness opencode --yes
+npm run workflow-engine -- run --harness freehand --yes   # Freehand CLI (freehand -p)
 ```
 
 ### Standalone runner (any terminal, CI, or `nohup`)
@@ -202,12 +203,14 @@ The engine is harness-agnostic. Select the backend with `--harness`:
 | **OpenCode CLI** (default) | `--harness opencode` | `opencode run --auto [--agent <name>] "<short execution-file instruction>"`, spawned with `cwd` set to the task root |
 | **GitHub Copilot CLI** | `--harness copilot` | `copilot -p "<short execution-file instruction>" [--agent <name>] --yolo` |
 | **Claude Code CLI** | `--harness claude` | `claude -p "<short execution-file instruction>" --output-format json [--agent <name>] --permission-mode bypassPermissions` |
+| **Freehand CLI** | `--harness freehand` | `freehand -p "<short execution-file instruction>" --json [--model <id>] [--resume <session>]`; session/status/usage come from the JSON events |
 | **OpenAI API** | `--harness openai` | `POST /v1/chat/completions` with the agent `rawBody` as the system prompt |
 | **Stub** | `--harness stub` | Returns synthetic success; no real calls (for testing) |
 
-All three CLI adapters select native agents with `--agent`: Copilot from
-`.github/agents/`, OpenCode from `.opencode/agents/`, and Claude from
-`.claude/agents/`. Other harness roots use the
+Copilot, OpenCode, and Claude select native agents with `--agent` (from
+`.github/agents/`, `.opencode/agents/`, and `.claude/agents/` respectively).
+Freehand does not load `.agents/agents/` personas, so its adapter always inlines
+the persona into the execution file, like the other harness roots use the
 persona fallback. Repository tasks launch with a short single-line instruction
 pointing to `docs/artifacts/<task-id>.md` containing current task details,
 prerequisite context and the fallback persona. Reference documents are read on
@@ -315,7 +318,7 @@ Phase scope is constrained:
 | Constraint | Reason |
 |---|---|
 | Requires `--concurrency 1` | Session lookup is project-scoped; a parallel run gives every task its own git worktree, which would fragment the conversation |
-| Requires a `project-orchestrator` agent | The lead that runs and delegates every task |
+| Requires a `project-orchestrator` agent | The lead that runs and delegates every task. Harnesses that cannot delegate (Freehand) skip the lead and run each task directly under its owner persona |
 | Rejected for `openai` / `stub` | Those adapters have no conversation to resume |
 
 See [ADR-067](adr/067-phase-scoped-session-reuse.md).
@@ -351,7 +354,7 @@ npm run workflow-engine -- viz     [--repo <path>] [--port <n>] [--no-open]
 | `--heartbeat-ms <ms>` | `60000` | Heartbeat interval while a task runs; `0` disables |
 | `--concurrency <n>` | `1` | Max ready tasks dispatched at once. Above `1` the harness must declare `supportsConcurrency` and the working tree must be clean; each task then runs in its own git worktree under `.forge-sandboxes/` (see *Execution waves and concurrency*) |
 | `--task-timeout-ms <ms>` | `600000` (10 min) | Per-task timeout before the harness call is killed; a task's own `timeoutMs` in the manifest overrides this |
-| `--session-scope <task\|phase>` | `task` | Reuse one harness conversation per phase (`phase`) or a fresh session per task (`task`, default). Phase scope requires `--concurrency 1`, a `project-orchestrator` lead agent, and a harness that can resume a session (see *Phase-scoped session reuse*) |
+| `--session-scope <task\|phase>` | `task` | Reuse one harness conversation per phase (`phase`) or a fresh session per task (`task`, default). Phase scope requires `--concurrency 1` and a harness that can resume a session; the `project-orchestrator` lead applies only to harnesses that can delegate sub-agents (Freehand runs each task directly). See *Phase-scoped session reuse* |
 | `--yes` | *(off)* | Skip the interactive pre-run gate |
 | `--keep-alive`, `--keep-alive-port`, `--no-keep-alive`, `--attach` | *(retired)* | Removed in v3.87 with OpenCode v2 (ADR-058); passing them is an error |
 | `--viz [port]` | *(off)* | Launch the live Forge Board dashboard (default port `4299`, next free port if busy) |
@@ -482,7 +485,25 @@ its own. In parallel mode the pinned root is the task's own git worktree under
 [ADR-056](adr/056-parallel-execution-task-sandboxes.md) and
 [ADR-059](adr/059-pwd-aligned-spawn-environment.md).
 
-### Live visualization (The Forge Board)
+### MCP tools (read-only)
+
+The engine package ships a read-only MCP server for single-loop harnesses such as
+Freehand:
+
+```bash
+cd .agents/skills/forge-workflow-engine
+npm install
+npm run forge-mcp -- --repo ../..
+```
+
+It exposes `forge_status`, `forge_next_task`, `forge_task`, and `forge_manifest`
+over stdio (JSON-RPC, one message per line). It reads
+`docs/EXECUTION-MANIFEST.json` and `docs/WORKFLOW-STATE.json`; it never mutates a
+task, so ordering, retries, verification, commits, and durable state remain the
+engine's job. Register it with Freehand as
+`freehand mcp add forge -- npm --prefix .agents/skills/forge-workflow-engine run forge-mcp -- --repo .`.
+
+## Live visualization (The Forge Board)
 
 Pass `--viz` to run (or `forge-launcher engine-run --viz`) to launch a live
 dashboard in your browser at `http://127.0.0.1:4299`:

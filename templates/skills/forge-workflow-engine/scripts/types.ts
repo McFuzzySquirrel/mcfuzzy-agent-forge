@@ -208,6 +208,12 @@ export interface HarnessAdapter {
   readonly defaultModel?: string;
   /** Session-reuse support; absent means one fresh session per task. */
   readonly sessionStrategy?: SessionResumeStrategy;
+  /**
+   * Whether the harness can delegate a task to a named sub-agent. Defaults to
+   * true. Freehand is a single loop, so phase scope runs each task directly
+   * under its owner persona instead of through the project-orchestrator lead.
+   */
+  readonly supportsSubAgents?: boolean;
   prepare?(context: HarnessRunContext): Promise<void>;
   cleanup?(): Promise<void>;
   invoke(request: TaskAttemptRequest): Promise<TaskResult>;

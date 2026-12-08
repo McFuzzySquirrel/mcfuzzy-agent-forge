@@ -4,7 +4,7 @@ import { bootstrapCli } from "./bootstrap.ts";
 import { consoleCli } from "./console/cli.ts";
 import { engineRunCli } from "./engine-run.ts";
 import { fail } from "./format.ts";
-import { continueFeatureIncrement, runCompileManifest, runDraftExistingPrd, runDraftPrd, runDraftTeam, runDraftSkills, runFeaturePrd, runLauncher, runRederive, runResume } from "./launcher.ts";
+import { continueFeatureIncrement, runCompileManifest, runDraftExistingPrd, runDraftPrd, runDraftTeam, runDraftSkills, runFeaturePrd, runGo, runLauncher, runRederive, runResume } from "./launcher.ts";
 import { runRetire } from "./retire.ts";
 import { REDERIVE_STEPS, type RederiveStepId } from "./rederive-state.ts";
 import { AUTHORING_STAGES, isRunnerChoice, loadAuthoringConfig, saveAuthoringConfig, type AuthoringModels, type AuthoringOptions, type AuthoringRunnerChoice } from "./authoring-config.ts";
@@ -18,7 +18,7 @@ const USAGE = `forge-launcher - One command from zero to auto-build
 Usage:
   forge-launcher [options]
   forge-launcher help
-  forge-launcher bootstrap [TARGET_DIR] [--harness agents|github|claude|opencode] [--force] [--init-git]
+  forge-launcher bootstrap [TARGET_DIR] [--harness agents|freehand|github|claude|opencode] [--force] [--init-git]
                            [--runner copilot|opencode|claude|inherit]
   forge-launcher console [--repo <path>] [--port <n>] [--external-origin <https-origin>] [--no-open]
   forge-launcher engine-run [--repo <path>] [--harness <h>] [--granularity <fine|coarse>]
@@ -32,6 +32,8 @@ Usage:
                             [--selected-tasks <id,id,...>] [--stop] [--pause]
                             [--stop] [--pause]
   forge-launcher resume [--repo <path>] [--non-interactive] [--dry-run]
+  forge-launcher go [--repo <path>] [--harness <agents|freehand|github|claude|opencode>]
+                     [--non-interactive] [--dry-run]
   forge-launcher draft-prd [--repo <path>]      # reports the interactive PRD handoff (ADR-060)
   forge-launcher draft-existing-prd [--repo <path>] # reports the interactive PRD handoff
   forge-launcher draft-team [--repo <path>]     # headless: PRD → agent team
@@ -116,11 +118,11 @@ async function main(): Promise<number> {
     const argument = input[i]!;
     if (argument === "--runner") {
       const value = input[++i];
-      if (!value || value.startsWith("--")) throw new Error("--runner requires copilot, opencode, claude, or inherit.");
+      if (!value || value.startsWith("--")) throw new Error("--runner requires copilot, opencode, claude, freehand, or inherit.");
       // Rejected here so an unusable runner fails before any repo is created.
       const trimmed = value.trim();
       if (trimmed !== "inherit" && !isRunnerChoice(trimmed)) {
-        throw new Error(`Unsupported authoring runner: ${value}. Use copilot, opencode, claude, or inherit.`);
+        throw new Error(`Unsupported authoring runner: ${value}. Use copilot, opencode, claude, freehand, or inherit.`);
       }
       requestedRunner = value;
       continue;
@@ -159,7 +161,7 @@ async function main(): Promise<number> {
       }
       if (requestedRunner === "inherit") delete config.runner;
       else if (requestedRunner !== undefined) {
-        if (!isRunnerChoice(requestedRunner)) throw new Error("--runner requires copilot, opencode, claude, or inherit.");
+        if (!isRunnerChoice(requestedRunner)) throw new Error("--runner requires copilot, opencode, claude, freehand, or inherit.");
         config.runner = requestedRunner;
       }
       const changed = Object.keys(models).length > 0 || requestedRunner !== undefined;
@@ -270,6 +272,39 @@ async function main(): Promise<number> {
     if (args[0] === "feature-increment") return (await import("./launcher.ts")).runFeatureIncrement(repoDir, featurePrompt, runIncrement, options);
     if (args[0] === "feature-increment-continue") return continueFeatureIncrement(repoDir, options);
     return runCompileManifest(repoDir, options);
+  }
+  if (args[0] === "go") {
+    const opts = { repo: undefined as string | undefined, nonInteractive: false, dryRun: false, harness: undefined as "agents" | "github" | "claude" | "opencode" | undefined, engineHarness: undefined as string | undefined };
+    const rest = args.slice(1);
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i];
+      if (a === "--repo") {
+        const value = rest[++i];
+        if (!value || value.startsWith("--")) throw new Error("--repo requires a path.");
+        opts.repo = value;
+      } else if (a === "--non-interactive") {
+        opts.nonInteractive = true;
+      } else if (a === "--dry-run") {
+        opts.dryRun = true;
+      } else if (a === "--harness") {
+        const value = rest[++i];
+        // `freehand` selects the generic `.agents` root Freehand reads and makes
+        // Freehand the engine executor for this project.
+        if (value === "freehand") { opts.harness = "agents"; opts.engineHarness = "freehand"; }
+        else if (!value || !["agents", "github", "claude", "opencode"].includes(value)) {
+          throw new Error("--harness must be one of: agents, freehand, github, claude, opencode.");
+        }
+        else opts.harness = value as typeof opts.harness;
+      } else if (a === "-h" || a === "--help") {
+        process.stdout.write(USAGE);
+        return 0;
+      } else {
+        fail(`Unknown option: ${a}`);
+        process.stdout.write("\n" + USAGE);
+        return 1;
+      }
+    }
+    return runGo({ ...opts, auto: true, ...authoringOptions });
   }
   if (args[0] === "resume") {
     const opts = { repo: undefined as string | undefined, nonInteractive: false, dryRun: false };

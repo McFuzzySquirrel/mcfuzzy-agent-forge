@@ -4,6 +4,75 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.132
+
+### Make Freehand a first-class authoring and execution profile
+
+- `freehand` is now a full authoring runner: team and project-skill derivation
+  use `freehand -p` instead of falling back to opencode, and
+  `authoring-models --runner freehand` reads `freehand models`.
+- Choosing Freehand (`go`/`bootstrap --harness freehand`) persists the authoring
+  runner, the engine harness, and a managed `AGENTS.md` orientation block. The
+  block is marker-delimited and never overwrites existing content.
+- Freehand runs fail fast when the binary is missing, `freehand doctor` fails, or
+  the repository is not trusted, instead of silently omitting `AGENTS.md` and
+  project skills.
+- Stage skills are hidden from the model's always-on context
+  (`disable-model-invocation: true`); `/forge` remains the single visible entry
+  point and lists the stage paths.
+- Phase-scoped execution runs directly under each task's owner persona for
+  harnesses without sub-agents, so Freehand can reuse one conversation per phase
+  without a `project-orchestrator` lead.
+- Added a read-only Forge MCP server (`forge_status`, `forge_next_task`,
+  `forge_task`, `forge_manifest`) for in-session loops, and first-class
+  `FREEHAND_PROVIDER`/`FREEHAND_EFFORT`/`FREEHAND_API_BASE`/`FREEHAND_API_KEY_ENV`
+  flags. The Console and classic harnesses are unchanged. See
+  [ADR-084](adr/084-freehand-first-class-profile.md).
+- Documented the two operating paths (in-harness/terminal vs. Forge Console)
+  across the README, prompt playbook, launcher reference, and Console guide, and
+  refreshed `ARCHITECTURE.md` and the architecture blueprint for the driver,
+  Freehand profile, and Forge MCP server, and added Mermaid lifecycle and
+  adapter diagrams.
+
+---
+
+## December 2026 - v3.131
+
+### Run MyForge through Freehand
+
+- Added a native `freehand` engine harness adapter. It invokes
+  `freehand -p <task> --json` per task, captures the session name for
+  `--resume` phase reuse, and records the reported token and cost usage. The
+  owning agent persona is inlined because Freehand does not load
+  `.agents/agents/` personas.
+- `--harness freehand` is accepted as an alias for the generic `.agents`
+  bootstrap root, which is where Freehand reads project skills.
+- An untrusted repository fails as a configuration error instead of running
+  without `AGENTS.md` and project skills.
+- Documented the single-loop profile (fresh session per task, phase reuse,
+  in-session execution, and the honest limits) in
+  [`docs/running-with-freehand.md`](running-with-freehand.md). See
+  [ADR-083](adr/083-freehand-harness-support.md).
+
+---
+
+## December 2026 - v3.130
+
+### One command drives a MyForge project to its next checkpoint
+
+- Added `forge-launcher go`, a single self-driving command that bootstraps when
+  needed, captures an idea when missing, hands off the interactive PRD gate
+  (ADR-060), then re-derives team → project skills → manifest and starts or
+  resumes the workflow engine without further prompts. A non-git directory
+  delegates to the full new-project launcher.
+- Added the `/forge` in-session dispatcher skill: it detects the current stage
+  from repository state and runs or reports exactly one next action, delegating
+  to the existing stage skills and writing `docs/NEXT-ACTIONS.md` so the next
+  step survives a session boundary.
+- Documented both entry points in the launcher reference and prompt playbook.
+
+---
+
 ## November 2026 - v3.129
 
 ### Continue the MyForge story through the Console and the project lifecycle

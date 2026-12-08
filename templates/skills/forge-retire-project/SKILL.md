@@ -1,6 +1,7 @@
 ---
 name: forge-retire-project
 description: "Retire Forge authoring and execution scaffolding from a completed project, then rewrite the generated agents and skills into a repository-derived support team with no PRD, feature, or task dependencies."
+disable-model-invocation: true
 ---
 
 # Skill: Retire a Forge Project

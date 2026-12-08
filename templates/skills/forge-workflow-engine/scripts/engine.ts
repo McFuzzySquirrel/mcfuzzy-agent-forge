@@ -893,10 +893,11 @@ async function preflightOwners(
     const { discoverForgeRepo } = await import("../../forge-execution-adapter/scripts/discovery.ts");
     const { agents } = discoverForgeRepo(opts.repoRoot, manifest.harnessRoot);
     const selected = scopedTaskSet(state.selection);
-    const lead = opts.sessionScope === "phase"
+    const phaseLeadWanted = opts.sessionScope === "phase" && opts.harness.supportsSubAgents !== false;
+    const lead = phaseLeadWanted
       ? findAgentForTask(agents, PHASE_LEAD_AGENT_NAME)
       : undefined;
-    if (opts.sessionScope === "phase" && !lead) {
+    if (phaseLeadWanted && !lead) {
       throw new Error(`--session-scope phase requires a '${PHASE_LEAD_AGENT_NAME}' agent under ${manifest.harnessRoot}. The forge generates one by default; restore or regenerate it and recompile.`);
     }
     const unresolved = flattenManifest(manifest).filter(({ task }) =>
@@ -1013,7 +1014,7 @@ async function runEngineSession(opts: EngineOptions): Promise<WorkflowState> {
   });
 
   const agents = await preflightOwners(manifest, state, opts);
-  const phaseLead = opts.sessionScope === "phase"
+  const phaseLead = opts.sessionScope === "phase" && opts.harness.supportsSubAgents !== false
     ? agents.find((a) => a.name === PHASE_LEAD_AGENT_NAME)
     : undefined;
   await opts.harness.prepare?.({ repoRoot: opts.repoRoot, runId: state.runId, signal: opts.signal });

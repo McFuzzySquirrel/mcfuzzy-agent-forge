@@ -1,6 +1,7 @@
 ---
 name: forge-build-project-skills
 description: "Independently generate and review project skill packages from docs/SKILL-CANDIDATES.json. Use for full, headless, incremental, or reconciliation skill stages that must preserve stable IDs, unaffected files, and per-axis quality gates."
+disable-model-invocation: true
 ---
 
 # Skill: Build Project Skills

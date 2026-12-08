@@ -7,7 +7,7 @@ import { loadSettings, type GlobalSettings } from "./settings.ts";
 export const AUTHORING_STAGES = ["prd", "team", "skills"] as const;
 export type AuthoringStage = typeof AUTHORING_STAGES[number];
 export type AuthoringModels = Partial<Record<AuthoringStage, string>>;
-export const AUTHORING_RUNNER_CHOICES = ["copilot", "opencode", "claude"] as const satisfies readonly AuthoringRunnerName[];
+export const AUTHORING_RUNNER_CHOICES = ["copilot", "opencode", "claude", "freehand"] as const satisfies readonly AuthoringRunnerName[];
 /** One spelling of the runner union: `harness-rules.ts` owns it. */
 export type AuthoringRunnerChoice = AuthoringRunnerName;
 export interface AuthoringConfig { version: 1; models: AuthoringModels; runner?: AuthoringRunnerChoice }
@@ -26,7 +26,7 @@ export function authoringConfigPath(repo: string): string {
   return path.join(repo, "docs", "authoring-config.json");
 }
 
-const RUNNER_CONFIG_ERROR = "Invalid authoring runner: use copilot, opencode, claude, or inherit.";
+const RUNNER_CONFIG_ERROR = "Invalid authoring runner: use copilot, opencode, claude, freehand, or inherit.";
 
 export function validateAuthoringConfig(value: unknown): AuthoringConfig {
   if (!value || typeof value !== "object" || !("version" in value) || value.version !== 1 ||
@@ -150,7 +150,7 @@ export function selectAuthoringRunner(
     const runner = value.trim();
     if (!runner || runner === "inherit") break;
     if (!isRunnerChoice(runner)) {
-      throw new Error(`Unsupported authoring runner: ${runner}. Use copilot, opencode, claude, or inherit.`);
+      throw new Error(`Unsupported authoring runner: ${runner}. Use copilot, opencode, claude, freehand, or inherit.`);
     }
     return { runner, source };
   }

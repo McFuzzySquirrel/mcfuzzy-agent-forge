@@ -21,6 +21,17 @@ Before completing the change:
 - Add or update an ADR for a significant architectural or behavioral decision.
 - If no documentation needs changing, state why in the completion summary.
 
+## Choosing a path
+
+MyForge has two front doors over one state machine: the **in-harness/terminal
+path** (`forge-launcher go` and the `/forge` skill; see
+[`docs/prompt-playbook.md`](prompt-playbook.md) and
+[`docs/forge-launcher.md`](forge-launcher.md)) and the **browser path**
+(`forge-launcher console`; see [`docs/forge-console.md`](forge-console.md) and
+[`docs/forge-console-user-guide.md`](forge-console-user-guide.md)). A lifecycle
+stage or control that changes must be reflected in both path documents, not just
+one.
+
 ## Document groups
 
 ### Repository guidance
@@ -44,6 +55,7 @@ Before completing the change:
 | [`docs/forge-console-screenshots.md`](forge-console-screenshots.md) | Visual tour and current UI captures. | Significant UI layout or interaction changes make screenshots stale. |
 | [`docs/prompt-playbook.md`](prompt-playbook.md) | Interactive launcher prompts and expected answers. | Prompt wording, order, defaults, or onboarding behavior changes. |
 | [`docs/running-with-local-models.md`](running-with-local-models.md) | Local-model setup and operation. | Local model providers, configuration, or supported execution paths change. |
+| [`docs/running-with-freehand.md`](running-with-freehand.md) | Freehand bootstrap, repository trust, the single-loop profile, and the `freehand` engine adapter. | Freehand support, adapter behavior, or the execution profile changes. |
 
 ### Requirements and authoring
 

@@ -818,7 +818,7 @@ test("an unsupported --runner fails at parse time, before any project work", (t)
   assert.notEqual(failure.status, 0);
   assert.match(
     `${failure.stdout ?? ""}${failure.stderr ?? ""}`,
-    /Unsupported authoring runner: gpt\. Use copilot, opencode, claude, or inherit\./,
+    /Unsupported authoring runner: gpt\. Use copilot, opencode, claude, freehand, or inherit\./,
   );
   // Nothing ran: the flag is rejected before the repository is created.
   assert.equal(fs.existsSync(path.join(repo, "unsupported-runner")), false);
@@ -933,4 +933,25 @@ test("authoring honors the manifest-selected harness in mixed-root repositories"
   assert.equal(authoringStageIsCurrent(repo, "team", ".github"), true);
   assert.equal(await runDraftSkills(repo, stub), 0);
   assert.equal(authoringReadiness(repo, ".github").ready, true);
+});
+
+test("Freehand authoring argv is headless -p and interactive first-message", () => {
+  const invocation = { runner: "freehand" as AuthoringRunner, source: "inherit" as const };
+  assert.deepEqual(authoringArgv(invocation, ".", "/forge-build-team"), ["-p", "/forge-build-team"]);
+  assert.deepEqual(interactiveAuthoringArgv("freehand", "/forge-build-prd"), ["/forge-build-prd"]);
+  assert.deepEqual(interactiveAuthoringArgv("freehand", "/forge-build-prd", "model-1"), ["--model", "model-1", "/forge-build-prd"]);
+});
+
+test("Freehand provider and effort environment variables become CLI flags", () => {
+  const saved = { ...process.env };
+  process.env.FREEHAND_PROVIDER = "anthropic";
+  process.env.FREEHAND_EFFORT = "high";
+  try {
+    const invocation = { runner: "freehand" as AuthoringRunner, source: "inherit" as const };
+    assert.deepEqual(authoringArgv(invocation, ".", "msg"), ["-p", "msg", "--provider", "anthropic", "--effort", "high"]);
+  } finally {
+    delete process.env.FREEHAND_PROVIDER;
+    delete process.env.FREEHAND_EFFORT;
+    Object.assign(process.env, saved);
+  }
 });

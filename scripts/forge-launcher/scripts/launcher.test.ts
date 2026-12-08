@@ -502,6 +502,76 @@ test("resume dry-run prints an interactive authoring command", async (t) => {
   assert.doesNotMatch(out, /opencode run --auto/);
 });
 
+test("go non-interactive hands off PRD authoring instead of drafting", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".opencode"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA thing.\n");
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "fl-go-bin-"));
+  t.after(() => fs.rmSync(bin, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(bin, "opencode"), "#!/bin/sh\nexit 0\n");
+  fs.chmodSync(path.join(bin, "opencode"), 0o755);
+  const { code, out } = await runCli(["go", "--repo", repo, "--non-interactive"], {
+    FORGE_RUN_WITH: "opencode",
+    PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
+  });
+  assert.equal(code, 0, out);
+  assert.match(out, /\/forge-build-prd/);
+  assert.match(out, /opencode "mini" "--prompt"/);
+  assert.doesNotMatch(out, /opencode run --auto/);
+  assert.ok(!fs.existsSync(path.join(repo, "docs", "PRD.md")), out);
+});
+
+test("go --harness freehand in an empty directory selects the Freehand profile", async () => {
+  const parent = tmpDir();
+  const empty = tmpDir();
+  const { code, out } = await runCli(["go", "--repo", empty, "--harness", "freehand", "--non-interactive"], {
+    FORGE_REPO_NAME: "fh-new-app",
+    FORGE_REPO_PARENT_DIR: parent,
+    FORGE_IDEA: "A thing",
+    FORGE_YN_DEFAULT: "n",
+  });
+  assert.equal(code, 0, out);
+  const repo = path.join(parent, "fh-new-app");
+  assert.ok(fs.existsSync(path.join(repo, ".agents", "skills", "forge", "SKILL.md")), out);
+  const engine = JSON.parse(fs.readFileSync(path.join(repo, "docs", "engine-config.json"), "utf8")) as { harness?: string };
+  assert.equal(engine.harness, "freehand");
+  const authoring = JSON.parse(fs.readFileSync(path.join(repo, "docs", "authoring-config.json"), "utf8")) as { runner?: string };
+  assert.equal(authoring.runner, "freehand");
+  assert.match(fs.readFileSync(path.join(repo, "AGENTS.md"), "utf8"), /forge:begin/);
+});
+
+test("go --harness freehand bootstraps into the .agents root Freehand reads", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  const { code, out } = await runCli(["go", "--repo", repo, "--non-interactive", "--harness", "freehand"], {});
+  assert.equal(code, 0, out);
+  assert.ok(fs.existsSync(path.join(repo, ".agents", "skills", "forge", "SKILL.md")), out);
+  assert.ok(!fs.existsSync(path.join(repo, ".freehand")), out);
+  // Freehand is also selected as the per-task engine harness, not just the root.
+  const engineConfig = JSON.parse(fs.readFileSync(path.join(repo, "docs", "engine-config.json"), "utf8")) as { harness?: string };
+  assert.equal(engineConfig.harness, "freehand");
+  const authoringConfig = JSON.parse(fs.readFileSync(path.join(repo, "docs", "authoring-config.json"), "utf8")) as { runner?: string };
+  assert.equal(authoringConfig.runner, "freehand");
+  const agents = fs.readFileSync(path.join(repo, "AGENTS.md"), "utf8");
+  assert.match(agents, /<!-- forge:begin -->/);
+  assert.match(agents, /\.agents\/skills\/forge\/SKILL\.md/);
+});
+
+test("go bootstraps an unbootstrapped repo and ships the forge dispatcher skill", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  const { code, out } = await runCli(["go", "--repo", repo, "--non-interactive", "--harness", "agents"], {});
+  assert.equal(code, 0, out);
+  assert.ok(fs.existsSync(path.join(repo, ".agents", "skills", "forge", "SKILL.md")), out);
+  assert.ok(fs.existsSync(path.join(repo, ".agents", "skills", "forge-build-prd", "SKILL.md")), out);
+  assert.ok(!fs.existsSync(path.join(repo, "docs", "PRD.md")), out);
+});
+
 test("resume's interactive handoff builds argv each runner can actually parse", async (t) => {
   // OpenCode's root command has no --model, so `opencode --model <id>` fails
   // argument parsing before any session starts and the handoff has to route

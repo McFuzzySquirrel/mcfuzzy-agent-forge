@@ -132,7 +132,7 @@ test("bootstrapCli rejects an unknown runner before doing any work", async () =>
 
   await assert.rejects(
     () => bootstrapCli([target, "--runner", "gpt"]),
-    /Unsupported authoring runner: gpt\. Use copilot, opencode, claude, or inherit\./,
+    /Unsupported authoring runner: gpt\. Use copilot, opencode, claude, freehand, or inherit\./,
   );
   assert.ok(!fs.existsSync(path.join(target, ".agents")));
   assert.ok(!fs.existsSync(path.join(target, "docs", "authoring-config.json")));

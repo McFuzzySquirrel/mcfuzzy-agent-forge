@@ -7,7 +7,7 @@
 
 > MyForge turns an idea into a reviewed PRD, a specialist agent team, and an autonomous build.
 
-**Latest: v3.129** — see [docs/updates.md](docs/updates.md) for release notes.
+**Latest: v3.132** — see [docs/updates.md](docs/updates.md) for release notes.
 
 MyForge is a PRD-first workflow for turning product requirements into working software. It combines structured planning, agent-based implementation, and execution orchestration in one path so a project can move from concept to build without losing the review checkpoints that matter.
 
@@ -40,13 +40,46 @@ screenshot walkthrough, including current responsive captures.
 
 
 
+## Two ways to run MyForge
+
+There are two front doors to the same file-backed state machine, and you can mix them on one project.
+
+**In-harness / terminal** — one command per surface:
+
+- Terminal: `forge-launcher go` (bootstraps when needed, hands off the interactive PRD gate, then derives team → project skills → manifest and starts the engine).
+- In an agent session (GitHub Copilot, Claude Code, opencode, Freehand, or a generic `.agents` harness): the `/forge` skill detects the stage and reports or runs the next action.
+- Headless/CI: `forge-launcher go --non-interactive` (prints the exact next commands).
+
+**Forge Console** — `forge-launcher console`, a local web UI for the guided lifecycle, brief review, board/tasks/logs, and run controls.
+
+Both paths read and write the same `docs/` artifacts; neither replaces the other. See [prompt-playbook.md](docs/prompt-playbook.md), [forge-console.md](docs/forge-console.md), and [running-with-freehand.md](docs/running-with-freehand.md).
+
+```mermaid
+flowchart TD
+    subgraph Paths["Two operating paths"]
+        T["In-harness / terminal<br/>forge-launcher go · /forge skill"]
+        C["Forge Console<br/>forge-launcher console"]
+    end
+
+    State[("Shared repository state<br/>docs/PRD.md · docs/features/<br/>EXECUTION-MANIFEST.json · WORKFLOW-STATE.json · PROGRESS.md")]
+    Lifecycle["Author PRD (interactive) → agent team → project skills → compile manifest"]
+    Engine["forge-workflow-engine<br/>detached · resumable · harness adapters"]
+
+    T --> State
+    C --> State
+    State --> Lifecycle
+    Lifecycle --> State
+    State --> Engine
+    Engine --> State
+```
+
 ## Quick start
 
 ### Prerequisites
 
 - Node.js 18+
 - Git
-- A compatible agent harness such as GitHub Copilot, Claude Code, or opencode
+- A compatible agent harness such as GitHub Copilot, Claude Code, opencode, or Freehand
 
 ### Option 1: Run from a clone
 
@@ -116,7 +149,7 @@ For the manual prompting flow and the CLI’s expected prompts, see [docs/prompt
 - `forge-workflow-engine` - the execution engine for orchestration, checkpoints, replay, and state
 - `forge-execution-adapter` - compiles the authored plan into the execution manifest consumed by the workflow engine
 - `forge-retire-project` - retires the build lifecycle and rewrites the generated agents as a repository-derived support team
-- Native harness adapters - dispatch execution through Copilot, OpenCode, OpenAI text tasks, or the offline stub
+- Native harness adapters - dispatch execution through Copilot, OpenCode, Claude Code, Freehand, OpenAI text tasks, or the offline stub
 - Forge Console - a local web UI for authoring, monitoring, and controlling runs
 
 ## Documentation
