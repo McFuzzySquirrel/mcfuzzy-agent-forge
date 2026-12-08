@@ -4,6 +4,18 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.134
+
+### Add a run-path test guide
+
+- Added [`docs/run-path-test-guide.md`](run-path-test-guide.md), a product-level
+  smoke-test guide covering the entry points and execution options: bootstrap,
+  in-session without the engine, stub dry-run, a real harness, headless/CI, and
+  the Forge Console. Linked it from the documentation map, README, testing
+  guide, and Freehand guide.
+
+---
+
 ## December 2026 - v3.133
 
 ### Recommend idea grilling before the PRD

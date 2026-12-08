@@ -84,6 +84,7 @@ requirements. Legacy layouts and migration rules are documented in
 | [`docs/workforce-compiler-deep-dive.md`](workforce-compiler-deep-dive.md) | Workforce compiler and kernel handoff details. | Workforce compilation or handoff behavior changes. |
 | [`docs/artifact-store-deep-dive.md`](artifact-store-deep-dive.md) | Artifact storage, projection, and context flow. | Artifact schemas, projection defaults, or context propagation changes. |
 | [`docs/testing-guide.md`](testing-guide.md) | Repository testing and validation guidance. | Supported test commands, package setup, or verification practice changes. |
+| [`docs/run-path-test-guide.md`](run-path-test-guide.md) | User-facing smoke tests for the entry points and execution options. | A run path, harness option, or test recipe changes. |
 | `templates/skills/forge-workflow-engine/SKILL.md` | Bootstrapped engine usage and operational contract. | Engine CLI, configuration, generated artifacts, or run procedures change. |
 | `templates/skills/forge-execution-adapter/SKILL.md` | Bootstrapped manifest compiler usage and contract. | Compilation inputs, options, output manifest, or validation behavior change. |
 

@@ -1,5 +1,8 @@
 # Testing guide
 
+> For product-level smoke tests of the different run paths (engine vs in-session,
+> stub, Console, headless), see [run-path-test-guide.md](run-path-test-guide.md).
+
 This guide captures the current testing workflow for MyForge. It is intentionally focused on the commands and entry points that exist in the repository today.
 
 ## 1. Fastest validation path

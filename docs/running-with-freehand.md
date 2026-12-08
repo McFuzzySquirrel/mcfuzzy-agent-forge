@@ -236,6 +236,9 @@ engine.
 
 ## Quick reference
 
+For a checklist across every entry point, see
+[run-path-test-guide.md](run-path-test-guide.md).
+
 ```bash
 # bootstrap + trust
 forge-launcher bootstrap . --harness freehand
