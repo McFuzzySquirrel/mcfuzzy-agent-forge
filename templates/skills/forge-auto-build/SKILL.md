@@ -1,6 +1,7 @@
 ---
 name: forge-auto-build
 description: "Terminal/headless build pipeline from validated docs/PRD.md and docs/features/*.md through team generation, optional model assignment and one execution path. Use when approved canonical features should become a built, validated project after one pre-flight gate. Inside a chat harness use @project-orchestrator or @workflow-orchestrator instead."
+disable-model-invocation: true
 ---
 
 # Skill: Full Auto Build (End-to-End Pipeline)

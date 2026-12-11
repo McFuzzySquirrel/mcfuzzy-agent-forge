@@ -4,6 +4,7 @@ import { out, info, runTee } from "./format.ts";
 import { runCommand } from "./format.ts";
 import { detectRepoRoot } from "./paths.ts";
 import { assertEngineHarnessAvailable, loadEngineConfig } from "./engine-config.ts";
+import { freehandPreflight } from "./freehand.ts";
 import { HARNESS_ROOTS, selectProjectHarnessRoot } from "./repo-metadata.ts";
 import { authoringReadiness } from "./authoring-state.ts";
 
@@ -92,6 +93,12 @@ export async function engineRun(opts: EngineRunOptions = {}): Promise<number> {
   if (!stop && !pause) assertEngineHarnessAvailable(harness);
   if (!fs.existsSync(path.join(repo, ".git"))) {
     throw new Error(`Error: not a git repository: ${repo}`);
+  }
+  // Fail before spawning the engine when Freehand is missing, unhealthy, or
+  // does not trust the repository; a detached run would only report it in the log.
+  if (harness === "freehand" && !dryRun) {
+    const preflight = await freehandPreflight(repo);
+    if (!preflight.ok) throw new Error(preflight.message ?? "Freehand preflight failed.");
   }
 
   let engineDir = "";

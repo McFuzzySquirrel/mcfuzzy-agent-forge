@@ -1,6 +1,7 @@
 ---
 name: forge-decompose-prd
 description: "Convert supplied legacy requirements or specifications into the mandatory PRD and canonical feature layout. Use when importing an older PRD or reorganizing source documents into executable features."
+disable-model-invocation: true
 ---
 
 # Convert Source Requirements to Canonical Features

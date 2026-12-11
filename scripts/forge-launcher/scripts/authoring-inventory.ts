@@ -3,7 +3,7 @@ import path from "node:path";
 import { runCommand } from "./format.ts";
 import { writeAuthoringJson, selectAuthoringModel, type AuthoringModels, type AuthoringStage, type ModelSource, type RunnerSource } from "./authoring-config.ts";
 
-export type AuthoringRunner = "copilot" | "opencode" | "claude" | "stub";
+export type AuthoringRunner = "copilot" | "opencode" | "claude" | "freehand" | "stub";
 export interface AuthoringInventoryModel {
   id: string;
   provider: string;
@@ -64,6 +64,7 @@ const RUNNER_PROVIDERS: Record<AuthoringRunner, string[]> = {
   copilot: ["copilot_cli", "copilot_subscription"],
   opencode: ["opencode_cli"],
   claude: ["claude_cli"],
+  freehand: ["freehand_cli"],
   stub: ["stub"],
 };
 
@@ -203,6 +204,7 @@ const PROBE_ARGS: Record<Exclude<AuthoringRunner, "stub">, string[]> = {
   opencode: ["models"],
   // --bare skips hooks, plugin sync and auto-memory, which a metadata probe has no use for.
   claude: ["-p", "/model", "--bare", "--output-format", "json"],
+  freehand: ["models"],
 };
 
 const defaultProbe: InventoryProbe = (runner, args, repo) => runCommand(runner, args, { cwd: repo, capture: true });
@@ -271,6 +273,21 @@ export async function resolveAuthoringModel(
   return { runner, ...selection, effectiveModel, inventoryVerifiedAt: model.last_verified };
 }
 
+/** Freehand's provider/effort knobs, exposed as environment variables. */
+function freehandProviderFlags(env: NodeJS.ProcessEnv = process.env): string[] {
+  const flags: string[] = [];
+  for (const [name, flag] of [
+    ["FREEHAND_PROVIDER", "--provider"],
+    ["FREEHAND_EFFORT", "--effort"],
+    ["FREEHAND_API_BASE", "--api-base"],
+    ["FREEHAND_API_KEY_ENV", "--api-key-env"],
+  ] as const) {
+    const value = env[name]?.trim();
+    if (value) flags.push(flag, value);
+  }
+  return flags;
+}
+
 /**
  * Builds the runner argv for one authoring invocation.
  *
@@ -288,6 +305,11 @@ export function authoringArgv(invocation: AuthoringInvocation, _repo: string, me
       return ["-p", message, "--yolo", ...model, ...extra];
     case "claude":
       return ["-p", message, "--permission-mode", "bypassPermissions", ...model, ...extra];
+    case "freehand":
+      // Freehand runs one task headlessly with `-p`; activity goes to stderr,
+      // the final summary to stdout. Provider/effort are first-class here so a
+      // Freehand-only user does not need another runner installed.
+      return ["-p", message, ...model, ...freehandProviderFlags(), ...extra];
     default:
       // opencode, and stub which never reaches a real spawn.
       //
@@ -326,6 +348,8 @@ export function interactiveAuthoringArgv(
   switch (runner) {
     case "copilot": return ["-i", message, "--yolo", ...modelArgs];
     case "claude": return [...modelArgs, message];
+    // Freehand treats a leading non-subcommand word as the first message.
+    case "freehand": return [...modelArgs, ...freehandProviderFlags(), message];
     default: return ["mini", "--prompt", message, ...modelArgs];
   }
 }

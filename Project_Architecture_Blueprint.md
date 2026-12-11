@@ -32,21 +32,26 @@ The most important dependency rule is temporal as well as structural: **the engi
 ```mermaid
 flowchart LR
     Person["Project owner / operator"]
-    Harness["Agent harness CLI or API<br/>OpenCode, Copilot, Claude, OpenAI, stub"]
+    Harness["Agent harness CLI or API<br/>OpenCode, Copilot, Claude, Freehand, OpenAI, stub"]
     Repo["Target project repository<br/>Git + docs + harness files"]
     Provider["External model/provider services"]
 
     subgraph Forge["MyForge toolchain"]
         Launcher["forge-launcher<br/>CLI, authoring orchestration, local Console"]
+        Driver["forge-launcher go<br/>and /forge dispatcher<br/>state-driven lifecycle driver"]
         Author["Authoring skills and agents<br/>PRD, features, team, project skills"]
         Adapter["forge-execution-adapter<br/>validation and manifest compilation"]
         Engine["forge-workflow-engine<br/>DAG scheduler, retries, state, verification"]
-        Adapters["Harness adapters<br/>process/API boundary"]
+        Adapters["Harness adapters<br/>process/API boundary<br/>(incl. Freehand single-loop)"]
+        Mcp["Forge MCP server<br/>read-only plan tools"]
         Files["File-backed contracts<br/>manifest, state, progress, audit, artifacts"]
     end
 
     Person --> Launcher
+    Person --> Driver
+    Person --> Harness
     Launcher --> Repo
+    Driver --> Launcher
     Launcher --> Author
     Author --> Repo
     Adapter --> Repo
@@ -58,6 +63,7 @@ flowchart LR
     Adapters --> Harness
     Harness --> Provider
     Harness --> Repo
+    Mcp --> Files
     Launcher -. "serves loopback UI over project files" .-> Person
 ```
 
@@ -90,11 +96,14 @@ flowchart TD
 
 | Component | Responsibility and internal structure | Interfaces, evolution, and limits |
 |---|---|---|
-| **Launcher** (`scripts/forge-launcher/`) | Cross-platform npm CLI for project selection/creation, bootstrap, authoring handoffs, resume, engine invocation, and Console startup. The Console server and browser client are implemented within this package. | Owns lifecycle and subprocess coordination, not PRD semantics or task scheduling. Harness discovery/selection, command construction, and package resources are extension points. Shell wrappers delegate to the Node launcher. Current package metadata requires Node 18+. |
+| **Launcher** (`scripts/forge-launcher/`) | Cross-platform npm CLI for project selection/creation, bootstrap, authoring handoffs, resume, engine invocation, and Console startup. Includes the self-driving `forge-launcher go` command and the Freehand profile module. The Console server and browser client are implemented within this package. | Owns lifecycle and subprocess coordination, not PRD semantics or task scheduling. Harness discovery/selection, command construction, and package resources are extension points. Shell wrappers delegate to the Node launcher. Current package metadata requires Node 18+. |
+| **Forge driver & dispatcher** (`scripts/forge-launcher/scripts/launcher.ts` `runGo`, `templates/skills/forge/`) | A single state-driven entry point per surface: `forge-launcher go` in the terminal, `/forge` in a harness session. It bootstraps when needed, hands off the interactive PRD gate, then sequences team -> project skills -> manifest -> engine. `/forge` also writes a `docs/NEXT-ACTIONS.md` pointer. | Sequencing only; each stage is still owned by its skill or package. ADR-082. |
 | **Authoring skills and agents** (`templates/skills/`, `templates/agents/`) | Reusable prompt/workflow instructions bootstrapped into a target harness. Requirements authoring is conversational; team and skill derivation operate on reviewed source documents. Team and skill review gates check generated content. | Markdown contracts and harness conventions are the principal interfaces. Do not confuse derived agent/skill documents with the engine's task runtime. Skill packages vary: some include TypeScript tooling, others are instruction-only. |
 | **Execution adapter** (`templates/skills/forge-execution-adapter/`) | Discovers the project/harness inputs, validates PRD and feature structure, compiles agents/tasks/dependencies and metadata into `docs/EXECUTION-MANIFEST.json`. | The manifest is the stable compiler/runtime contract. The adapter is a compile-time boundary: it does not schedule tasks, run harnesses, or own runtime retries. Feature-based source layout is the current engine contract. |
 | **Workflow engine** (`templates/skills/forge-workflow-engine/`) | CLI, manifest reader, DAG readiness and wave scheduling, task execution, retry/timeout/cancellation/replay policy, verification gates, and state updates. Internal modules separate engine coordination, state, task graph, artifacts, and harness implementations. | Consumes a compiled manifest and invokes a harness adapter interface. It owns execution policy; adapters return results rather than mutating engine state. Parallel work uses isolated Git worktrees and requires a clean tree and concurrency-capable harness. |
-| **Harness adapters** (`.../scripts/harness/`) | Translate task requests to supported runner CLIs or APIs (including OpenCode, Copilot, Claude, OpenAI, and stub paths as currently documented). | Adapter selection is configurable. New backends should implement the existing invocation/result contract and declare concurrency support only when it is actually safe. Retired workforce/kernel integration is not an active backend. |
+| **Harness adapters** (`.../scripts/harness/`) | Translate task requests to supported runner CLIs or APIs (OpenCode, Copilot, Claude, Freehand, OpenAI, and stub). The Freehand adapter invokes `freehand -p --json`, inlines the persona, and declares no sub-agent support. | Adapter selection is configurable. New backends should implement the existing invocation/result contract, declare concurrency only when safe, and declare `supportsSubAgents` for phase-scope behavior. Retired workforce/kernel integration is not an active backend. |
+| **Freehand profile** (`scripts/forge-launcher/scripts/freehand.ts`) | Opt-in per-project persistence for Freehand: `docs/authoring-config.json` runner, `docs/engine-config.json` harness, a managed `AGENTS.md` block, and preflight checks for binary/doctor/trust. | Additive; classic harnesses and the Console are unchanged. ADR-083, ADR-084. |
+| **Forge MCP server** (`templates/skills/forge-workflow-engine/scripts/mcp-server.ts`, `mcp-cli.ts`) | Read-only stdio MCP server (`forge_status`, `forge_next_task`, `forge_task`, `forge_manifest`) over the manifest and run state for single-loop harnesses. | Does not mutate tasks; completion, verification, retries, and commits remain engine-owned. |
 | **File-backed run records** | Engine state and human progress live in `docs/WORKFLOW-STATE.json` and `docs/PROGRESS.md`; append-only events in `docs/EXECUTION-AUDIT.jsonl`; task requests/results and typed artifacts under `docs/artifacts/`. | Plain files support inspection, diffing, resume, and replay without a database service. Their schemas are contracts and should change compatibly. Generated run records may contain sensitive prompts/output; their retention and repository treatment must be deliberate. |
 | **Forge Console** (`scripts/forge-launcher/scripts/console/`) | Local browser projection of project registry, workflow state, audit, logs, documents, artifacts, team, and tasks; offers authoring handoffs and run controls by supervising launcher/engine processes. Includes the Forge Board view. | Loopback-only local HTTP UI, not a hosted control plane. It reads and writes the same files as CLI tools and does not reimplement execution. Mutating requests use a per-server token; this is a local request guard, not account authentication. |
 | **Bootstrap and repository scripts** (`scripts/`) | Bash/PowerShell entry wrappers and resource-copy/bootstrap operations for target repositories. | Thin compatibility/OS integration boundary around the npm launcher and template resources. Keep shell-specific behavior out of the TypeScript domain logic where possible. |
@@ -124,6 +133,23 @@ No dedicated repository-wide static architecture rule or package-cycle checker i
 
 There is no general API versioning or service discovery strategy because the active internal contracts are package CLIs and versioned/validated files, not a fleet of network services. Changes to the manifest, state, Console API, or launcher flags should nevertheless be treated as compatibility-sensitive.
 
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Engine as forge-workflow-engine
+    participant Adapter as HarnessAdapter (freehand)
+    participant CLI as freehand CLI
+    participant Repo as Repository / worktree
+
+    Engine->>Adapter: invoke(TaskAttemptRequest)
+    Adapter->>Repo: write execution file + inline owning persona
+    Adapter->>CLI: freehand -p "<execution instruction>" --json [--resume <session>]
+    CLI-->>Adapter: session/result events (status, summary, usage)
+    Adapter->>Repo: check expectedOutputs exist
+    Adapter-->>Engine: TaskResult { success, outputFiles, sessionId, usage }
+    Engine->>Repo: verify gates, commit, update WORKFLOW-STATE.json + PROGRESS.md
+```
+
 ## 4. Data Architecture
 
 The domain is represented primarily by documents and execution records, not ORM entities or a relational aggregate model.
@@ -132,6 +158,10 @@ The domain is represented primarily by documents and execution records, not ORM 
 |---|---|---|
 | `docs/PRD.md`, `docs/features/*.md` | Reviewed product vision, feature boundaries, acceptance intent | Authored interactively; canonical requirements contract. |
 | Agent and skill files in the selected harness root | Task ownership/personas and reusable project instructions | Derived from reviewed requirements, then reviewable and editable. |
+| `docs/authoring-config.json` | Selected authoring runner and per-stage models | Written by launcher/bootstrap; read by authoring selection. Freehand sets `runner: freehand`. |
+| `docs/engine-config.json` | Persisted engine harness and run options | Written by launcher/Console; read by `engine-run` and `go`. Freehand sets `harness: freehand`. |
+| Managed `AGENTS.md` / `CLAUDE.md` block | Always-on repository orientation for the harness | Marker-delimited Forge block written only for the explicit Freehand profile; existing content preserved. |
+| `docs/NEXT-ACTIONS.md` | One-line next-step pointer written by `/forge` | Projection of stage detection, not a new source of truth. |
 | `docs/EXECUTION-MANIFEST.json` | Compiled phases, tasks, dependencies, expected outputs, validation and optional artifact contracts | Produced by the execution adapter; consumed by engine. Recompile after requirement/team changes. |
 | `docs/WORKFLOW-STATE.json` | Mutable current run/task status, selection, timestamps, attempts, and references | Engine-owned snapshot used for resume/control. |
 | `docs/PROGRESS.md` | Human-readable progress projection | Synchronized from runtime state; do not treat as an independent scheduler database. |
@@ -248,6 +278,9 @@ Supported operational prerequisites and package setup are documented in [testing
 | File artifact store and context projection | Keeps outputs inspectable and reduces irrelevant context passed between tasks, at the cost of file growth and explicit retention responsibility. | [ADR-017](docs/adr/017-artifact-store-and-context-projection.md) |
 | Parallel tasks use isolated worktrees | Prevents sibling task changes from contaminating output attribution; requires clean working tree and harness concurrency support. | [ADR-056](docs/adr/056-parallel-execution-task-sandboxes.md) |
 | Workforce/kernel integration retired | The supported path is adapter compilation followed by the workflow engine; historical `.workforce` and kernel records are not active integration instructions. | [ADR-038](docs/adr/038-flowforge-retirement.md) and [retirement note](docs/workforce-compiler-deep-dive.md) |
+| Single entry-point driver and dispatcher | `forge-launcher go` and `/forge` reduce the remembered surface to one command per surface; state detection supplies the next action. | [ADR-082](docs/adr/082-single-entry-point-driver.md) |
+| Freehand engine adapter | A headless `freehand -p --json` per task with session/status/usage capture and persona inlining; trust failures are configuration errors. | [ADR-083](docs/adr/083-freehand-harness-support.md) |
+| Freehand first-class profile | Authoring runner, persisted harness/runner, managed `AGENTS.md`, skill-list trimming, no-sub-agent phase scope, read-only MCP, and provider flags. | [ADR-084](docs/adr/084-freehand-first-class-profile.md) |
 
 These records provide rationale and consequences. Do not infer alternatives or tradeoffs not stated in an ADR; older ADRs can be superseded by newer decisions while remaining historical records.
 
@@ -279,6 +312,8 @@ These records provide rationale and consequences. Do not infer alternatives or t
 - Manifest input, validation, or output contract: `templates/skills/forge-execution-adapter/`; update types, compiler tests, skill docs, and compatibility handling.
 - Scheduling, retry, state, task gates, artifacts, or harness invocation: `templates/skills/forge-workflow-engine/`; preserve module ownership and add engine tests.
 - Reusable instruction/agent behavior: `templates/skills/` or `templates/agents/`, not launcher runtime code unless orchestration is required.
+- Freehand profile, trust/preflight, and managed `AGENTS.md`: `scripts/forge-launcher/scripts/freehand.ts`; keep it opt-in and additive.
+- Read-only plan/state tools over MCP: `templates/skills/forge-workflow-engine/scripts/mcp-server.ts`; mutations stay in the engine.
 - Shell or platform bootstrap integration: `scripts/*.sh` / `scripts/*.ps1`; keep wrappers delegating to the canonical package where possible.
 
 ### Common pitfalls
@@ -296,4 +331,4 @@ These records provide rationale and consequences. Do not infer alternatives or t
 
 ### Keeping this blueprint current
 
-Generated on 2026-10-06. Refresh it when package boundaries, the authoring-to-execution contract, persistent record schemas, harness support, Console topology, or CI governance changes. Use [ARCHITECTURE.md](ARCHITECTURE.md), [docs/documentation-map.md](docs/documentation-map.md), active implementation/tests, and accepted ADRs as the evidence sources; retain only claims that can be checked against current code or configuration.
+Generated on 2026-10-06; updated 2026-12-08 for the Forge driver, Freehand profile/adapter, and Forge MCP server. Refresh it when package boundaries, the authoring-to-execution contract, persistent record schemas, harness support, Console topology, or CI governance changes. Use [ARCHITECTURE.md](ARCHITECTURE.md), [docs/documentation-map.md](docs/documentation-map.md), active implementation/tests, and accepted ADRs as the evidence sources; retain only claims that can be checked against current code or configuration.

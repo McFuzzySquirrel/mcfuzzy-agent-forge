@@ -1,6 +1,7 @@
 ---
 name: forge-assign-models
 description: "Discover the user's available OpenCode, Copilot, Claude Code, BYOK, and local Ollama models, enrich their capabilities with BenchLM evidence, classify generated agents, and recommend or apply per-agent model assignments. Use after `forge-build-agent-team` or whenever the team changes."
+disable-model-invocation: true
 ---
 
 # Skill: Assign Models to a Generated Agent Team

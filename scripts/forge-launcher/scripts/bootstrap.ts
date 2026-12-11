@@ -4,6 +4,7 @@ import { ok, out, runCommand, warn } from "./format.ts";
 import { prompt, promptYesNo, prompts } from "./prompts.ts";
 import { resolveResources } from "./resources.ts";
 import { isRunnerChoice, loadAuthoringConfig, saveAuthoringConfig } from "./authoring-config.ts";
+import { persistFreehandProfile } from "./freehand.ts";
 import type { AuthoringRunnerChoice } from "./authoring-config.ts";
 
 export type Harness = "agents" | "github" | "claude" | "opencode";
@@ -243,6 +244,19 @@ export async function bootstrap(opts: BootstrapOptions): Promise<number> {
       }
     }
 
+    // Freehand needs more than a runner preference: the engine harness and an
+    // always-on AGENTS.md block are what make a headless single-loop session
+    // self-orienting. Written only for the explicit Freehand profile.
+    if (opts.runner === "freehand") {
+      try {
+        persistFreehandProfile(targetDir);
+        log.ok("Freehand profile: engine harness 'freehand' and an AGENTS.md orientation block.");
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        log.warn(`Freehand profile was not fully recorded: ${reason}. Set it with forge-launcher go --harness freehand.`);
+      }
+    }
+
     log.out("");
     log.out("Bootstrap complete.");
     log.out(`Commit ${root}/agents/ (.md), ${root}/skills/, and docs/ to your repository.`);
@@ -265,21 +279,29 @@ export async function bootstrapCli(args: string[]): Promise<number> {
     else if (a === "--init-git") initGit = true;
     else if (a === "--harness") {
       const v = args[++i];
-      if (!v || !(v in HARNESS_ROOTS)) {
-        throw new Error(`Error: Unknown harness '${v}'. Valid: agents, github, claude, opencode`);
+      // `freehand` is an alias for the generic `.agents` root: it is where
+      // Freehand reads project skills from (see docs/running-with-freehand.md).
+      // It also makes Freehand the default authoring runner unless the caller
+      // explicitly chose another one.
+      if (v === "freehand") {
+        harness = "agents";
+        if (runner === undefined) runner = "freehand";
       }
-      harness = v as Harness;
+      else if (!v || !(v in HARNESS_ROOTS)) {
+        throw new Error(`Error: Unknown harness '${v}'. Valid: agents, freehand, github, claude, opencode`);
+      }
+      else harness = v as Harness;
     } else if (a === "--runner") {
       // Rejected before any copying so an unusable runner never half-bootstraps.
       // Same wording and same accepted values as the shared parse in `cli.ts`,
       // which is what a real command line hits first; `inherit` reaches here as
       // the absence of a preference, leaving the repository on the harness rule.
       const v = args[++i];
-      if (!v || v.startsWith("--")) throw new Error("--runner requires copilot, opencode, claude, or inherit.");
+      if (!v || v.startsWith("--")) throw new Error("--runner requires copilot, opencode, claude, freehand, or inherit.");
       const trimmed = v.trim();
       if (trimmed === "inherit") runner = undefined;
       else if (!isRunnerChoice(trimmed)) {
-        throw new Error(`Unsupported authoring runner: ${v}. Use copilot, opencode, claude, or inherit.`);
+        throw new Error(`Unsupported authoring runner: ${v}. Use copilot, opencode, claude, freehand, or inherit.`);
       } else runner = trimmed;
     } else if (a.startsWith("--")) {
       throw new Error(`Unknown option: ${a}`);

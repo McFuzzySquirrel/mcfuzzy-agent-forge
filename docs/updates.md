@@ -4,6 +4,142 @@ Detailed release and change notes for MyForge.
 
 ---
 
+## December 2026 - v3.137
+
+### Add a deterministic "next action" report
+
+- Added `forge-launcher next [--repo <path>] [--json]`, a read-only report of
+  the current stage, whether the idea is thin (grilling recommended), and the
+  single next command. `/forge` now runs it first, so the dispatcher and the
+  terminal driver cannot disagree about recommending grilling before the PRD.
+- Documented it in the launcher reference, prompt playbook, and Freehand guide.
+
+---
+
+## December 2026 - v3.136
+
+### Fix the grilling handoff opening the wrong CLI
+
+- `forge-launcher go --harness freehand` now opens Freehand for
+  `/forge-grill-idea` and any other Forge skill handoff, instead of falling back
+  to the `.agents` generic CLI (opencode). Non-Forge commands still use the
+  repository harness CLI. Added a regression test for the Freehand grilling
+  handoff.
+- Clarified that the prompt playbook is the manual/advanced reference; the
+  primary path is `forge-launcher go` / `/forge`.
+
+---
+
+## December 2026 - v3.135
+
+### Refresh the forge-launcher command help
+
+- The help now lists `freehand` in every `--runner` choice, documents the `go`
+  options (`--harness`, `--grill`, `--non-interactive`, `--dry-run`), enumerates
+  the engine harnesses (`opencode`, `copilot`, `claude`, `freehand`, `openai`,
+  `stub`), and mentions `freehand -p` in the `--headless` path.
+- Subcommands accept `--help` / `-h` and print the shared reference, and a
+  duplicated `--stop/--pause` line was removed.
+- Added a "Start here" block to the README and the CLI help with the four
+  simplest entry points: `forge-launcher go`, the Freehand profile, the Console,
+  and `/forge`.
+
+---
+
+## December 2026 - v3.134
+
+### Add a run-path test guide
+
+- Added [`docs/run-path-test-guide.md`](run-path-test-guide.md), a product-level
+  smoke-test guide covering the entry points and execution options: bootstrap,
+  in-session without the engine, stub dry-run, a real harness, headless/CI, and
+  the Forge Console. Linked it from the documentation map, README, testing
+  guide, and Freehand guide.
+
+---
+
+## December 2026 - v3.133
+
+### Recommend idea grilling before the PRD
+
+- `forge-launcher go` now recommends `/forge-grill-idea` when the captured idea
+  is short and there is no substantial research or source, defaulting the
+  interactive PRD menu to "grill first" in that case.
+- Added `forge-launcher go --grill` to hand off to the grilling step explicitly,
+  including in non-interactive mode. Grilling remains optional and is never
+  forced. The `/forge` dispatcher gives the same guidance.
+
+---
+
+## December 2026 - v3.132
+
+### Make Freehand a first-class authoring and execution profile
+
+- `freehand` is now a full authoring runner: team and project-skill derivation
+  use `freehand -p` instead of falling back to opencode, and
+  `authoring-models --runner freehand` reads `freehand models`.
+- Choosing Freehand (`go`/`bootstrap --harness freehand`) persists the authoring
+  runner, the engine harness, and a managed `AGENTS.md` orientation block. The
+  block is marker-delimited and never overwrites existing content.
+- Freehand runs fail fast when the binary is missing, `freehand doctor` fails, or
+  the repository is not trusted, instead of silently omitting `AGENTS.md` and
+  project skills.
+- Stage skills are hidden from the model's always-on context
+  (`disable-model-invocation: true`); `/forge` remains the single visible entry
+  point and lists the stage paths.
+- Phase-scoped execution runs directly under each task's owner persona for
+  harnesses without sub-agents, so Freehand can reuse one conversation per phase
+  without a `project-orchestrator` lead.
+- Added a read-only Forge MCP server (`forge_status`, `forge_next_task`,
+  `forge_task`, `forge_manifest`) for in-session loops, and first-class
+  `FREEHAND_PROVIDER`/`FREEHAND_EFFORT`/`FREEHAND_API_BASE`/`FREEHAND_API_KEY_ENV`
+  flags. The Console and classic harnesses are unchanged. See
+  [ADR-084](adr/084-freehand-first-class-profile.md).
+- Documented the two operating paths (in-harness/terminal vs. Forge Console)
+  across the README, prompt playbook, launcher reference, and Console guide, and
+  refreshed `ARCHITECTURE.md` and the architecture blueprint for the driver,
+  Freehand profile, and Forge MCP server, and added Mermaid lifecycle and
+  adapter diagrams.
+
+---
+
+## December 2026 - v3.131
+
+### Run MyForge through Freehand
+
+- Added a native `freehand` engine harness adapter. It invokes
+  `freehand -p <task> --json` per task, captures the session name for
+  `--resume` phase reuse, and records the reported token and cost usage. The
+  owning agent persona is inlined because Freehand does not load
+  `.agents/agents/` personas.
+- `--harness freehand` is accepted as an alias for the generic `.agents`
+  bootstrap root, which is where Freehand reads project skills.
+- An untrusted repository fails as a configuration error instead of running
+  without `AGENTS.md` and project skills.
+- Documented the single-loop profile (fresh session per task, phase reuse,
+  in-session execution, and the honest limits) in
+  [`docs/running-with-freehand.md`](running-with-freehand.md). See
+  [ADR-083](adr/083-freehand-harness-support.md).
+
+---
+
+## December 2026 - v3.130
+
+### One command drives a MyForge project to its next checkpoint
+
+- Added `forge-launcher go`, a single self-driving command that bootstraps when
+  needed, captures an idea when missing, hands off the interactive PRD gate
+  (ADR-060), then re-derives team → project skills → manifest and starts or
+  resumes the workflow engine without further prompts. A non-git directory
+  delegates to the full new-project launcher.
+- Added the `/forge` in-session dispatcher skill: it detects the current stage
+  from repository state and runs or reports exactly one next action, delegating
+  to the existing stage skills and writing `docs/NEXT-ACTIONS.md` so the next
+  step survives a session boundary.
+- Documented both entry points in the launcher reference and prompt playbook.
+
+---
+
 ## November 2026 - v3.129
 
 ### Continue the MyForge story through the Console and the project lifecycle

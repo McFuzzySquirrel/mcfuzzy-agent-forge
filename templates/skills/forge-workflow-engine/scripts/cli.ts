@@ -17,6 +17,7 @@ import {
 import { OpenCodeAdapter } from "./harness/opencode-adapter.ts";
 import { CopilotAdapter } from "./harness/copilot-adapter.ts";
 import { ClaudeAdapter } from "./harness/claude-adapter.ts";
+import { FreehandAdapter } from "./harness/freehand-adapter.ts";
 import { OpenAIAdapter } from "./harness/openai-adapter.ts";
 import { StubAdapter } from "./harness/stub-adapter.ts";
 import { approveHumanTask } from "./task-context.ts";
@@ -27,7 +28,7 @@ function usage(): never {
   console.log(`forge-workflow-engine
 
 Usage:
-  npm run workflow-engine -- run     [--repo <path>] [--harness opencode|copilot|claude|openai|stub]
+  npm run workflow-engine -- run     [--repo <path>] [--harness opencode|copilot|claude|freehand|openai|stub]
                                      [--max-retries <n>] [--retry-delay-ms <ms>] [--heartbeat-ms <ms>] [--concurrency <n>] [--task-timeout-ms <ms>] [--yes]
                                      [--session-scope <task|phase>]
                                      [--allow-noop] [--run-validation]
@@ -37,7 +38,7 @@ Usage:
                                      [--viz [port]] [--no-open]
   npm run workflow-engine -- status  [--repo <path>]
   npm run workflow-engine -- approve-task <task-id> --repo <path> --reviewer <name> --evidence <repo-relative-file> --confirm-human-review
-  npm run workflow-engine -- replay  <task-id> [--repo <path>] [--harness opencode|copilot|claude|openai|stub]
+  npm run workflow-engine -- replay  <task-id> [--repo <path>] [--harness opencode|copilot|claude|freehand|openai|stub]
   npm run workflow-engine -- pause   [--repo <path>]
   npm run workflow-engine -- stop    [--repo <path>]
   npm run workflow-engine -- viz     [--repo <path>] [--port <port>] [--no-open]
@@ -85,6 +86,13 @@ Parallel execution:
   COPILOT_EXTRA_FLAGS    Extra flags passed to copilot -p (e.g. "--model gpt-4o")
   CLAUDE_BIN             Path to claude binary (default: claude)
   CLAUDE_EXTRA_FLAGS     Extra flags passed to claude -p (e.g. "--model opus")
+  FREEHAND_BIN           Path to freehand binary (default: freehand)
+  FREEHAND_EXTRA_FLAGS   Extra flags passed to freehand -p (e.g. "--provider anthropic --effort high");
+                         the repository must be trusted for AGENTS.md and project skills to load
+  FREEHAND_PROVIDER      Provider for freehand sessions (openai-responses, anthropic, copilot, openai-chat)
+  FREEHAND_EFFORT        Reasoning effort for freehand sessions (none, low, medium, high, xhigh, max)
+  FREEHAND_API_BASE      API base for freehand's openai-chat provider
+  FREEHAND_API_KEY_ENV   Environment variable holding the provider API key
   OPENAI_API_KEY         Required for --harness openai
   OPENAI_BASE_URL        OpenAI API base URL (default: https://api.openai.com/v1)
   OPENAI_MODEL           Transport default below task/agent models (default: gpt-4o)
@@ -172,7 +180,7 @@ function harnessNameFor(args: string[], repoRoot: string): string {
   }
   if (!("harness" in config)) return "opencode";
   if (typeof config.harness !== "string" || !config.harness.trim()) {
-    throw new Error(`Invalid engine harness in ${configPath}. Select opencode, copilot, claude, openai, or stub.`);
+    throw new Error(`Invalid engine harness in ${configPath}. Select opencode, copilot, claude, freehand, openai, or stub.`);
   }
   return config.harness;
 }
@@ -182,12 +190,13 @@ function resolveHarness(name: string | undefined): HarnessAdapter {
     case "opencode": return new OpenCodeAdapter();
     case "copilot": return new CopilotAdapter();
     case "claude": return new ClaudeAdapter();
+    case "freehand": return new FreehandAdapter();
     case "openai": return new OpenAIAdapter();
     case "stub": return new StubAdapter();
     case "flowforge-kernel":
       throw new Error("The flowforge-kernel harness is retired. Select opencode, copilot, or claude for native repository execution (openai supports explicit text tasks only), and update docs/engine-config.json or FORGE_ENGINE_HARNESS. Existing .workforce artifacts are preserved.");
     default:
-      console.error(`Unknown harness: '${name}'. Choose opencode, copilot, claude, openai, or stub.`);
+      console.error(`Unknown harness: '${name}'. Choose opencode, copilot, claude, freehand, openai, or stub.`);
       process.exit(1);
   }
 }

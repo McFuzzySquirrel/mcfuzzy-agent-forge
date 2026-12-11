@@ -1,6 +1,7 @@
 ---
 name: forge-grill-idea
 description: "Interview the user in rounds to sharpen a loose project idea, then rewrite docs/IDEA.md. Use when the user wants to flesh out, stress-test, or grill an idea before PRD authoring; invoked as /forge-grill-idea."
+disable-model-invocation: true
 ---
 
 # Skill: Grill the Project Idea

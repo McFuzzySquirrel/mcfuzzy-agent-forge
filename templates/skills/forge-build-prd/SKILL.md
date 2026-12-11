@@ -1,6 +1,7 @@
 ---
 name: forge-build-prd
 description: "Author a PRD and canonical feature requirements from an idea, research, or existing repository. Use when asked to create, draft, or formalize a PRD, spec, or requirements; every solution uses features."
+disable-model-invocation: true
 ---
 
 # Skill: Build a PRD or Spec from an Idea or Research

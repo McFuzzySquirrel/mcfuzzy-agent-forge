@@ -14,6 +14,10 @@
 
 ---
 
+> **Two paths.** The Console is the browser path. The terminal/agent-session path
+> (`forge-launcher go` and the `/forge` skill) drives the same files; see the
+> [prompt playbook](prompt-playbook.md) and [launcher reference](forge-launcher.md).
+
 ## Overview
 
 The Forge Console is a self-contained, loopback-only web app served by

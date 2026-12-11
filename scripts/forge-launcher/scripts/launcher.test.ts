@@ -12,6 +12,7 @@ import {
   engineDetachedCommand,
   featureTaskIds,
   headlessSkillMsg,
+  ideaLooksThin,
   runResume,
   snapshotFeatureIncrementFiles,
 } from "./launcher.ts";
@@ -467,6 +468,27 @@ test("non-interactive resume prints an interactive OpenCode requirements command
   assert.doesNotMatch(out, /--dir/);
 });
 
+test("resume dry-run grilling opens the Freehand authoring runner, not opencode", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".agents"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA tiny thing.\n");
+  fs.writeFileSync(path.join(repo, "docs", "authoring-config.json"), JSON.stringify({ version: 1, models: {}, runner: "freehand" }));
+  const env = { ...process.env };
+  delete env.FORGE_RUN_WITH;
+  const { code, out } = await captureStdout(() => runResume({
+    repo,
+    dryRun: true,
+    env,
+    dependencies: { promptSelect: async () => "grill" },
+  }));
+  assert.equal(code, 0, out);
+  assert.match(out, /freehand "\/forge-grill-idea/, out);
+  assert.doesNotMatch(out, /opencode/, out);
+});
+
 test("resume dry-run prints an interactive authoring command", async (t) => {
   const repo = tmpDir();
   execFileSync("git", ["init", "-q", repo]);
@@ -500,6 +522,146 @@ test("resume dry-run prints an interactive authoring command", async (t) => {
   assert.match(out, /opencode "mini" "--prompt"/);
   assert.match(out, /\/forge-build-prd/);
   assert.doesNotMatch(out, /opencode run --auto/);
+});
+
+test("go non-interactive hands off PRD authoring instead of drafting", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".opencode"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA thing.\n");
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "fl-go-bin-"));
+  t.after(() => fs.rmSync(bin, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(bin, "opencode"), "#!/bin/sh\nexit 0\n");
+  fs.chmodSync(path.join(bin, "opencode"), 0o755);
+  const { code, out } = await runCli(["go", "--repo", repo, "--non-interactive"], {
+    FORGE_RUN_WITH: "opencode",
+    PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`,
+  });
+  assert.equal(code, 0, out);
+  assert.match(out, /\/forge-build-prd/);
+  assert.match(out, /opencode "mini" "--prompt"/);
+  assert.doesNotMatch(out, /opencode run --auto/);
+  assert.ok(!fs.existsSync(path.join(repo, "docs", "PRD.md")), out);
+});
+
+test("ideaLooksThin is true for short ideas without source or research", (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA thing.\n");
+  assert.equal(ideaLooksThin(repo), true);
+  fs.mkdirSync(path.join(repo, "docs", "research"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "research", "notes.md"), "x".repeat(300));
+  assert.equal(ideaLooksThin(repo), false);
+});
+
+test("go --grill non-interactive hands off to forge-grill-idea instead of the PRD", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".opencode"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA tiny thing.\n");
+  const { code, out } = await runCli(["go", "--repo", repo, "--non-interactive", "--grill"], { FORGE_RUN_WITH: "opencode" });
+  assert.equal(code, 0, out);
+  assert.match(out, /\/forge-grill-idea/);
+  // Bootstrap lists every stage skill file, so only the queued handoff must
+  // avoid the direct PRD command.
+  assert.doesNotMatch(out, /"\/forge-build-prd/);
+  assert.match(out, /forge-launcher go/);
+});
+
+test("next reports a thin idea and recommends grilling with the Freehand runner", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".agents"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), "# Idea\n\nA tiny game.\n");
+  fs.writeFileSync(path.join(repo, "docs", "authoring-config.json"), JSON.stringify({ version: 1, models: {}, runner: "freehand" }));
+  const { code, out } = await runCli(["next", "--repo", repo, "--json"], {});
+  assert.equal(code, 0, out);
+  const report = JSON.parse(out) as { stage: string; thinIdea: boolean; next: string };
+  assert.equal(report.stage, "prd");
+  assert.equal(report.thinIdea, true);
+  assert.match(report.next, /freehand "\/forge-grill-idea/);
+});
+
+test("next does not recommend grilling for a detailed idea", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.mkdirSync(path.join(repo, ".agents"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "IDEA.md"), `# Idea\n\n${"detailed requirement ".repeat(40)}\n`);
+  const { code, out } = await runCli(["next", "--repo", repo, "--json"], {});
+  assert.equal(code, 0, out);
+  const report = JSON.parse(out) as { stage: string; thinIdea: boolean; next: string };
+  assert.equal(report.stage, "prd");
+  assert.equal(report.thinIdea, false);
+  assert.match(report.next, /\/forge-build-prd/);
+});
+
+test("next reports the idea stage when nothing has been captured", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  fs.mkdirSync(path.join(repo, ".agents"), { recursive: true });
+  const { code, out } = await runCli(["next", "--repo", repo, "--json"], {});
+  assert.equal(code, 0, out);
+  const report = JSON.parse(out) as { stage: string; next: string };
+  assert.equal(report.stage, "idea");
+  assert.match(report.next, /forge-launcher go/);
+});
+
+test("go --harness freehand in an empty directory selects the Freehand profile", async () => {
+  const parent = tmpDir();
+  const empty = tmpDir();
+  const { code, out } = await runCli(["go", "--repo", empty, "--harness", "freehand", "--non-interactive"], {
+    FORGE_REPO_NAME: "fh-new-app",
+    FORGE_REPO_PARENT_DIR: parent,
+    FORGE_IDEA: "A thing",
+    FORGE_YN_DEFAULT: "n",
+  });
+  assert.equal(code, 0, out);
+  const repo = path.join(parent, "fh-new-app");
+  assert.ok(fs.existsSync(path.join(repo, ".agents", "skills", "forge", "SKILL.md")), out);
+  const engine = JSON.parse(fs.readFileSync(path.join(repo, "docs", "engine-config.json"), "utf8")) as { harness?: string };
+  assert.equal(engine.harness, "freehand");
+  const authoring = JSON.parse(fs.readFileSync(path.join(repo, "docs", "authoring-config.json"), "utf8")) as { runner?: string };
+  assert.equal(authoring.runner, "freehand");
+  assert.match(fs.readFileSync(path.join(repo, "AGENTS.md"), "utf8"), /forge:begin/);
+});
+
+test("go --harness freehand bootstraps into the .agents root Freehand reads", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  const { code, out } = await runCli(["go", "--repo", repo, "--non-interactive", "--harness", "freehand"], {});
+  assert.equal(code, 0, out);
+  assert.ok(fs.existsSync(path.join(repo, ".agents", "skills", "forge", "SKILL.md")), out);
+  assert.ok(!fs.existsSync(path.join(repo, ".freehand")), out);
+  // Freehand is also selected as the per-task engine harness, not just the root.
+  const engineConfig = JSON.parse(fs.readFileSync(path.join(repo, "docs", "engine-config.json"), "utf8")) as { harness?: string };
+  assert.equal(engineConfig.harness, "freehand");
+  const authoringConfig = JSON.parse(fs.readFileSync(path.join(repo, "docs", "authoring-config.json"), "utf8")) as { runner?: string };
+  assert.equal(authoringConfig.runner, "freehand");
+  const agents = fs.readFileSync(path.join(repo, "AGENTS.md"), "utf8");
+  assert.match(agents, /<!-- forge:begin -->/);
+  assert.match(agents, /\.agents\/skills\/forge\/SKILL\.md/);
+});
+
+test("go bootstraps an unbootstrapped repo and ships the forge dispatcher skill", async (t) => {
+  const repo = tmpDir();
+  t.after(() => fs.rmSync(repo, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q", repo]);
+  const { code, out } = await runCli(["go", "--repo", repo, "--non-interactive", "--harness", "agents"], {});
+  assert.equal(code, 0, out);
+  assert.ok(fs.existsSync(path.join(repo, ".agents", "skills", "forge", "SKILL.md")), out);
+  assert.ok(fs.existsSync(path.join(repo, ".agents", "skills", "forge-build-prd", "SKILL.md")), out);
+  assert.ok(!fs.existsSync(path.join(repo, "docs", "PRD.md")), out);
 });
 
 test("resume's interactive handoff builds argv each runner can actually parse", async (t) => {

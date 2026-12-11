@@ -1,6 +1,7 @@
 ---
 name: forge-skill-review-updater
 description: "Check for updates in agentskills.io for forge-skill-review by comparing latest best practices against the forge-skill-review rubric, then produce a prioritized plan for new checks that keep forge-skill-review relevant and accurate."
+disable-model-invocation: true
 ---
 
 # Skill: Skill Review Updater

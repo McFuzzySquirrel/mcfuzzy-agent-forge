@@ -6,7 +6,8 @@
   "scripts": {
     "workflow-engine": "tsx scripts/cli.ts",
     "test": "node scripts/test-runner.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "forge-mcp": "tsx scripts/mcp-cli.ts"
   },
   "dependencies": {
     "cross-spawn": "^7.0.6",

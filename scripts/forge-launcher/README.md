@@ -53,6 +53,7 @@ the queued command it prints.
 | `forge-launcher bootstrap <dir> [--harness agents\|github\|claude\|opencode]` | Copy agent/skill templates into an existing project. |
 | `forge-launcher engine-run [--repo <path>] [--harness <h>] …` | Compile the manifest and run the workflow engine (autonomous build). |
 | `forge-launcher resume [--repo <path>]` | Pick up a paused/finished setup where it left off. |
+| `forge-launcher go [--repo <path>] [--harness <h>]` | One-command driver: bootstrap if needed, hand off the PRD gate, then derive team/skills/manifest and start or resume the engine. |
 | `forge-launcher console [--repo <path>] [--external-origin <https-origin>]` | Loopback web UI (`http://127.0.0.1:4300`) for authoring, build monitoring, and run controls; external origin supports a trusted HTTPS proxy. |
 | `forge-launcher draft-team \| draft-skills [--repo <path>]` | Headless derivation stages (PRD → agent team → project skills). |
 | `forge-launcher draft-prd \| draft-existing-prd [--repo <path>]` | Report the interactive requirements handoff. The PRD is never authored headlessly — see [ADR-060](../../docs/adr/060-interactive-requirements-authoring.md). |
@@ -110,8 +111,9 @@ the worktree clean; `--keep` preserves a path, `--archive` keeps a copy under
 
 MyForge works with any harness that reads agents and skills from a repo:
 GitHub Copilot (`.github/agents/`), Claude Code (`.claude/agents/`), opencode
-(`.opencode/agents/`), or a generic `.agents/` directory. The build itself runs
-through a harness adapter - `opencode`, `copilot`, `claude`, `openai`, or `stub` (dry-run
+(`.opencode/agents/`), or a generic `.agents/` directory (also Freehand, which
+reads `.agents/skills/`). The build itself runs through a harness adapter -
+`opencode`, `copilot`, `claude`, `freehand`, `openai`, or `stub` (dry-run
 without spending tokens).
 
 ## Docs

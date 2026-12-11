@@ -90,6 +90,8 @@ test("harness rules resolve every harness name, harness root and empty input", (
     { input: ".opencode", key: "opencode", runner: "opencode", engine: "opencode", cli: { cli: "opencode", args: ["."] } },
     { input: "agents", key: "agents", runner: "opencode", engine: "opencode", cli: { cli: "opencode", args: ["."] } },
     { input: ".agents", key: "agents", runner: "opencode", engine: "opencode", cli: { cli: "opencode", args: ["."] } },
+    { input: "freehand", key: "freehand", runner: "freehand", engine: "freehand", cli: { cli: "freehand", args: ["."] } },
+    { input: ".freehand", key: "freehand", runner: "freehand", engine: "freehand", cli: { cli: "freehand", args: ["."] } },
     { input: "foo", key: "", runner: "opencode", engine: "opencode", cli: { cli: "opencode", args: ["."] } },
     { input: ".foo", key: "", runner: "opencode", engine: "opencode", cli: { cli: "opencode", args: ["."] } },
     { input: "", key: "", runner: "opencode", engine: "opencode", cli: { cli: "opencode", args: ["."] } },

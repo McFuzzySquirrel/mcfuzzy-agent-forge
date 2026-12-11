@@ -1,6 +1,7 @@
 ---
 name: forge-skill-review
 description: "Audit project skills against agentskills.io best practices, using the embedded Node tooling or a manual agent-driven pass when tooling is unavailable. Scores context economy, gotchas coverage, procedural clarity, progressive disclosure, calibration, and validation. Produces a reviewable audit report and can optionally apply targeted improvements."
+disable-model-invocation: true
 ---
 
 # Skill: Review Skills Against Best Practices

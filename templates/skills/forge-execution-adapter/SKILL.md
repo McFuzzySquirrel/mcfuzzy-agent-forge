@@ -1,6 +1,7 @@
 ---
 name: forge-execution-adapter
 description: "Discover an MyForge repository, compile its PRD and generated agents into a structured execution manifest, and keep runtime checkpoints synchronized with docs/PROGRESS.md for native Forge execution."
+disable-model-invocation: true
 ---
 
 # Skill: Build a Forge Execution Adapter

@@ -9,7 +9,8 @@ export type TerminalStartRequest =
   | { type: "start"; mode: "authoring"; target: "idea" | "prd" | "feature-prd"; prompt?: string };
 
 export interface TerminalCommand {
-  cli: "copilot" | "opencode" | "claude";
+  /** Resolved by `resolveCliPath`; the PTY backend is CLI-agnostic. */
+  cli: string;
   args: string[];
 }
 

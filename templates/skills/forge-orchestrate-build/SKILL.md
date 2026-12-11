@@ -1,6 +1,7 @@
 ---
 name: forge-orchestrate-build
 description: "Coordinate specialist agents through canonical feature implementation phases. Use when project-orchestrator invokes it or when driving a build step by step from a PRD and registered features, including additive feature increments."
+disable-model-invocation: true
 ---
 
 # Skill: Orchestrate Project Build

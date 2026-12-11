@@ -1,5 +1,19 @@
 # MyForge Prompt Playbook
 
+> **Most users do not need this playbook.** Run `forge-launcher go` in a
+> terminal or `/forge` in an agent session; both detect the current stage and
+> give you the single next action. Keep this page as the **manual/advanced
+> reference** for driving each stage yourself, for harnesses that do not
+> auto-invoke skills, and for troubleshooting the exact prompts.
+
+> **Two paths.** This playbook covers the terminal/agent-session path. For the
+> browser path, see the [Forge Console user guide](forge-console-user-guide.md).
+> Both write the same `docs/` artifacts and can be mixed.
+
+> **Start here:** if you remember only one thing, run `/forge` in a session or
+> `forge-launcher go` in a terminal. Both detect the current stage and tell you
+> the single next action.
+
 A step-by-step command and prompt reference for anyone bootstrapping a new project with MyForge. Copy-paste each command or prompt in sequence.
 
 ---
@@ -472,6 +486,10 @@ Only modify skills I've approved in the audit report.
 
 | Step | Command / Prompt |
 |------|-----------------|
+| **One-command driver (terminal)** | `forge-launcher go --repo <path>` |
+| **One-command driver (in-session)** | `/forge` (detects the stage and runs or reports the next action) |
+| **What is next?** | `forge-launcher next --json --repo .` |
+| **Sharpen the idea before the PRD** | `/forge-grill-idea` or `forge-launcher go --grill` |
 | **Build reviewed PRD from idea** | `@workspace /forge-build-prd I want to build [idea]` |
 | **Headless PRD from idea** | Not supported by design — requirements authoring is interactive only (ADR-060). A non-interactive `/forge-build-prd` run stops and reports the unanswered questions instead of inventing requirements. |
 | **Interactive build in the harness** | `@workspace @project-orchestrator Execute the full build` |
@@ -507,6 +525,7 @@ Only modify skills I've approved in the audit report.
 | Dark run (OpenCode harness) | `cd .agents/skills/forge-workflow-engine && npm install && npm run workflow-engine -- run --harness opencode` |
 | Dark run (GitHub Copilot harness) | `cd .agents/skills/forge-workflow-engine && npm run workflow-engine -- run --harness copilot` |
 | Dark run (OpenAI harness) | `cd .agents/skills/forge-workflow-engine && npm run workflow-engine -- run --harness openai` |
+| Dark run (Freehand harness) | `forge-launcher engine-run --harness freehand --yes` or `cd .agents/skills/forge-workflow-engine && npm run workflow-engine -- run --harness freehand` |
 | Dark run (stub / dry-run) | `cd .agents/skills/forge-workflow-engine && npm run workflow-engine -- run --harness stub` |
 | Standalone engine run (outside CLI) | `./scripts/forge-engine-run.sh --harness opencode --yes` (PowerShell: `.\scripts\forge-engine-run.ps1 -Harness copilot -Yes`; add `--dry-run`/`-DryRun` to print) |
 | Workflow status | `cd .agents/skills/forge-workflow-engine && npm run workflow-engine -- status` |
@@ -517,6 +536,9 @@ Only modify skills I've approved in the audit report.
 
 ## Tips
 
+- **One command to remember** - use `forge-launcher go --repo <path>` in a terminal or `/forge` in a
+  session. Either one detects the current stage from repository state and gives you the single next action,
+  so you do not have to remember the individual stage skill names.
 - **Open your target project first** - agents and skills resolve from the current workspace or repo directory.
 - **Review before executing** - always run the execution plan prompt (Step 5a) before asking the orchestrator to build anything.
 - **Headless runs start after requirements authoring** - a reviewed PRD and canonical feature documents are prerequisites. Headless derivation still runs the skills' built-in validations (decomposition Step 6, team Step 7), but it never fills gaps or approves requirements on the user's behalf.

@@ -13,7 +13,7 @@ import { launchCliInTerminal } from "./terminal.ts";
 import { assertEngineHarnessAvailable, loadEngineConfig, saveEngineConfig } from "./engine-config.ts";
 import { engineRunCli } from "./engine-run.ts";
 import { createSessionScope } from "./launcher-session.ts";
-import { type AuthoringOptions, type AuthoringRunnerChoice, type AuthoringRunnerSelection, type AuthoringStage, loadAuthoringConfig, saveAuthoringConfig, selectAuthoringModel, selectAuthoringRunner } from "./authoring-config.ts";
+import { type AuthoringOptions, type AuthoringRunnerChoice, type AuthoringRunnerSelection, type AuthoringStage, isRunnerChoice, loadAuthoringConfig, saveAuthoringConfig, selectAuthoringModel, selectAuthoringRunner } from "./authoring-config.ts";
 import { authoringArgv, interactiveAuthoringArgv, inventoryForRunner, readAuthoringInventory, refreshAuthoringInventory, resolveAuthoringModel, type AuthoringInvocation, type AuthoringRunner, type InventoryProbe } from "./authoring-inventory.ts";
 import { authoringReadiness, authoringStageIsCurrent, clearFeatureIncrementHandoff, featureIncrementHandoffHasChange, fingerprintFiles, readAuthoringState, readSkillCandidates, recordAuthoringStageSuccess, recordFeatureIncrementHandoff, saveAuthoringStage, stageInputFingerprint, type AuthoringStageState } from "./authoring-state.ts";
 import {
@@ -28,6 +28,7 @@ import {
 import { selectHarnessRoot, selectProjectHarnessRoot, type HarnessRoot } from "./repo-metadata.ts";
 import { resolveResources } from "./resources.ts";
 import { validateAuthoredPrd } from "./prd-validation.ts";
+import { freehandPreflight, persistFreehandProfile } from "./freehand.ts";
 
 const nodeRequire = createRequire(import.meta.url);
 
@@ -55,6 +56,8 @@ export function engineDetachedCommand(engineArgs: string[]): { cmd: string; args
 
 export interface LauncherOptions extends AuthoringOptions {
   env?: NodeJS.ProcessEnv;
+  /** Preselected bootstrap harness (used by `go --harness freehand` for new projects). */
+  harness?: HarnessName;
   nonInteractive?: boolean;
   headless?: boolean;
   draft?: boolean;
@@ -686,6 +689,20 @@ async function runSkillHeadless(msg: string, opts: LauncherOptions): Promise<boo
     return true;
   }
 
+  // A headless Freehand run must fail before spawning if the repository is
+  // untrusted: Freehand would silently omit AGENTS.md and project skills.
+  if (runner === "freehand") {
+    const preflight = await freehandPreflight(state.repoDir, state.env);
+    if (!preflight.ok) {
+      fail(preflight.message ?? "Freehand preflight failed.");
+      if (stage) saveAuthoringStage(state.repoDir, stage, {
+        status: "failed", inputFingerprint: stageInputFingerprint(state.repoDir, stage, harnessRootDir()),
+        outputs: [], invocation, error: preflight.message ?? "Freehand preflight failed.",
+      });
+      return false;
+    }
+  }
+
   if (skillName && !fs.existsSync(skillPathFor(skillName))) {
     warn(`Skill not found: ${skillPathFor(skillName)}`);
     warn("The repo may not have been bootstrapped for this harness, or the skill was renamed.");
@@ -1091,6 +1108,7 @@ async function configureEngineOptions(opts: LauncherOptions): Promise<void> {
       "Per-task harness",
       [
         { value: "opencode", label: "opencode", hint: "default" },
+        { value: "freehand", label: "freehand", hint: "Freehand CLI (-p)" },
         { value: "copilot", label: "copilot" },
         { value: "openai", label: "openai" },
         { value: "stub", label: "stub (offline testing)" },
@@ -1183,6 +1201,13 @@ async function runEngineDetached(opts: LauncherOptions): Promise<void> {
     command(`    /forge-build-prd Use docs/IDEA.md as the project idea. ${PRD_INTERACTIVE_MSG}`);
     out("");
     return;
+  }
+  if (state.engineConfig.harness === "freehand") {
+    const preflight = await freehandPreflight(state.repoDir, state.env);
+    if (!preflight.ok) {
+      fail(preflight.message ?? "Freehand preflight failed.");
+      return;
+    }
   }
   const logDir = path.join(state.repoDir, "docs");
   fs.mkdirSync(logDir, { recursive: true });
@@ -1363,6 +1388,16 @@ async function selectHarness(opts: LauncherOptions): Promise<void> {
   step("Step 2 of 9: Select agent harness");
   out("");
 
+  if (opts.harness) {
+    state.harness = opts.harness;
+    state.harnessLabel = { github: "GitHub Copilot", opencode: "opencode", claude: "Claude Code", agents: "Generic .agents" }[opts.harness];
+    if (!state.env.FORGE_ENGINE_HARNESS) {
+      state.engineConfig.harness = opts.runner === "freehand" ? "freehand" : defaultEngineHarness(state.harness);
+    }
+    ok(`Harness: ${state.harnessLabel} (--harness ${state.harness})`);
+    return;
+  }
+
   const options = [
     { value: "1", label: "GitHub Copilot   (harness: github,    dir: .github/)" },
     { value: "2", label: "opencode         (harness: opencode,  dir: .opencode/)" },
@@ -1385,7 +1420,7 @@ async function selectHarness(opts: LauncherOptions): Promise<void> {
       state.harness = "agents"; state.harnessLabel = "Generic .agents";
   }
   if (!state.env.FORGE_ENGINE_HARNESS) {
-    state.engineConfig.harness = defaultEngineHarness(state.harness);
+    state.engineConfig.harness = opts.runner === "freehand" ? "freehand" : defaultEngineHarness(state.harness);
   }
   ok(`Harness: ${state.harnessLabel} (--harness ${state.harness})`);
 }
@@ -1482,6 +1517,7 @@ async function bootstrapForge(opts: LauncherOptions): Promise<void> {
         harness: state.harness,
         force: true,
         nonInteractive: opts.nonInteractive,
+        ...(opts.runner && isRunnerChoice(opts.runner) ? { runner: opts.runner } : {}),
         logFile: runLogFile(),
       }).then((code) => {
         if (code !== 0) throw new Error("bootstrap failed");
@@ -1809,6 +1845,20 @@ export interface ResumeOptions extends LauncherOptions {
   repo?: string;
   nonInteractive?: boolean;
   dryRun?: boolean;
+  /**
+   * Auto-drive: proceed through team → skills → manifest → engine without
+   * yes/no prompts, stopping only at the interactive requirements gate.
+   */
+  auto?: boolean;
+  /** Explicit harness for the bootstrap step when a repo has no Forge root yet. */
+  harness?: HarnessName;
+  /**
+   * Engine harness to persist for this run. `go --harness freehand` sets this
+   * so the build actually executes through Freehand rather than the default.
+   */
+  engineHarness?: string;
+  /** Hand off to `forge-grill-idea` before the PRD (go --grill). */
+  grill?: boolean;
 }
 
 interface ResumeEngineState {
@@ -1970,6 +2020,55 @@ async function resumeIdeaStep(opts: ResumeOptions): Promise<boolean> {
   return true;
 }
 
+const GRILL_IDEA_INVOCATION = "/forge-grill-idea Read docs/IDEA.md and any docs/research/*.md, then grill me in rounds to sharpen the idea. After I confirm shared understanding, rewrite docs/IDEA.md (and the root IDEA.md copy) and commit. Do not author the PRD, generate the team, or start a build.";
+
+const THIN_IDEA_MAX_CHARS = 400;
+const RESEARCH_MIN_CHARS = 200;
+
+/**
+ * True when the idea is short and there is no substantial imported source or
+ * research yet. Such an idea benefits from `forge-grill-idea` before the PRD,
+ * so `go` recommends (but never forces) that step.
+ */
+export function ideaLooksThin(repoDir: string): boolean {
+  const source = path.join(repoDir, "docs", "requirements-source.md");
+  if (fs.existsSync(source)) return false;
+  const researchDir = path.join(repoDir, "docs", "research");
+  if (fs.existsSync(researchDir)) {
+    try {
+      const substantial = fs.readdirSync(researchDir)
+        .filter((file) => file.endsWith(".md"))
+        .some((file) => fs.readFileSync(path.join(researchDir, file), "utf8").replace(/\s/g, "").length >= RESEARCH_MIN_CHARS);
+      if (substantial) return false;
+    } catch {
+      // fall through to the idea-body check
+    }
+  }
+  const ideaPath = path.join(repoDir, "docs", "IDEA.md");
+  if (!fs.existsSync(ideaPath)) return false;
+  try {
+    const text = fs.readFileSync(ideaPath, "utf8");
+    const body = text
+      .replace(/> Generated by forge-launcher[\s\S]*$/, "")
+      .replace(/^#.*$/gm, "")
+      .replace(/^[>\-\s]+$/gm, "");
+    return body.replace(/\s/g, "").length < THIN_IDEA_MAX_CHARS;
+  } catch {
+    return false;
+  }
+}
+
+/** One-line interactive runner command for a handoff message (PRD or grilling). */
+async function authoringInteractiveCmdFor(msg: string): Promise<string> {
+  const runner = headlessRunner();
+  if (runner === "stub") return headlessCmdFor(msg);
+  const stage = authoringStageForSkill(skillNameFromMsg(msg));
+  const model = stage
+    ? (await resolveAuthoringModel(state.repoDir, stage, runner, state.options.models, state.env, state.options.dependencies?.inventoryProbe)).effectiveModel
+    : undefined;
+  return formatRunnerCommand(runner, interactiveAuthoringArgv(runner, msg, model));
+}
+
 /** Stage: turn the idea into a reviewed PRD. */
 async function resumePrdStep(opts: ResumeOptions): Promise<boolean> {
   const prior = readAuthoringState(state.repoDir).stages.prd;
@@ -1978,6 +2077,23 @@ async function resumePrdStep(opts: ResumeOptions): Promise<boolean> {
   // ADR-060: there is no headless branch here. Requirements are authored in a
   // session, so both interactive and non-interactive callers get a handoff.
   const invocation = prdAuthoringInvocation();
+  const thin = ideaLooksThin(state.repoDir);
+
+  // `go --grill` explicitly sharpens the idea before PRD authoring. Grilling
+  // is a conversation too, so it is a handoff in every mode, never headless.
+  if (opts.grill) {
+    if (opts.nonInteractive) {
+      warn("Idea grilling is interactive; this run hands it off instead of running it headlessly.");
+      command(await authoringInteractiveCmdFor(GRILL_IDEA_INVOCATION));
+      out("");
+      out("  Then re-run: forge-launcher go");
+      return false;
+    }
+    out("  Sharpening the idea first (forge-grill-idea), then the PRD.");
+    await openCliFor(GRILL_IDEA_INVOCATION);
+    return false;
+  }
+
   if (opts.nonInteractive) {
     warn("No PRD yet, and requirements authoring is always interactive (ADR-060).");
     warn("This run stops with a handoff instead of drafting requirements for you.");
@@ -1991,16 +2107,15 @@ async function resumePrdStep(opts: ResumeOptions): Promise<boolean> {
   out("  No PRD yet. The idea or imported source is ready for canonical feature authoring.");
   out("  This stage is always interactive: it interviews you so the requirements are");
   out("  right before the team, manifest and engine stages are derived from them.");
+  if (thin) out("  Your idea looks short - consider grilling it first to sharpen it.");
   out("");
   const choice = await promptSelect("How do you want to create the PRD?", [
-    { value: "cli", label: "Open the harness CLI to author it interactively" },
     { value: "grill", label: "First grill the idea to sharpen it", hint: "forge-grill-idea, then the PRD" },
+    { value: "cli", label: "Open the harness CLI to author it interactively" },
     { value: "stop", label: "Stop here" },
-  ], { initial: "cli" });
+  ], { initial: thin ? "grill" : "cli" });
   if (choice === "stop") return false;
-  await openCliFor(choice === "grill"
-    ? "/forge-grill-idea Read docs/IDEA.md and any docs/research/*.md, then grill me in rounds to sharpen the idea. After I confirm shared understanding, rewrite docs/IDEA.md (and the root IDEA.md copy) and commit. Do not author the PRD, generate the team, or start a build."
-    : invocation);
+  await openCliFor(choice === "grill" ? GRILL_IDEA_INVOCATION : invocation);
   return false;
 }
 
@@ -2523,37 +2638,48 @@ function printMonitorCommands(): void {
 }
 
 async function openCliFor(cmd: string): Promise<void> {
+  const skill = skillNameFromMsg(cmd);
+  const stage = authoringStageForSkill(skill);
+  // Any Forge skill is an authoring-session command; only non-Forge commands
+  // should fall back to the repository harness CLI. Without this, a command
+  // with no stage (notably /forge-grill-idea) opened the harness's default CLI
+  // (opencode for `.agents`) even when the project selected Freehand.
+  const isForgeCommand = skill === "forge" || skill.startsWith("forge-");
+
   // A dry run prints commands instead of opening anything. Without this a dry run
   // (including the automated suite's) spawns a real detached terminal per stage,
   // and those detached `bash → cli` chains hold their stdio open indefinitely.
   if (state.options.dryRun) {
     warn("Dry-run: not opening an interactive session.");
-    command(await authoringHandoffCmdFor(cmd));
+    if (isForgeCommand) command(await authoringInteractiveCmdFor(cmd));
+    else {
+      const { cli, args } = harnessCliForHarness(state.harness);
+      command(`cd "${state.repoDir}" && ${cli} ${args.join(" ")}`);
+    }
     return;
   }
-  const stage = authoringStageForSkill(skillNameFromMsg(cmd));
-  if (stage) {
+
+  if (stage || isForgeCommand) {
     const runner = headlessRunner();
     if (runner === "stub") { command(await headlessCmdFor(cmd)); return; }
-    const invocation = await resolveAuthoringModel(state.repoDir, stage, runner, state.options.models, state.env, state.options.dependencies?.inventoryProbe);
-    // OpenCode only: its root command has no `--model`, so the bare
-    // `opencode --model <id>` this used to build never started, and the session
-    // had to be handed the prompt explicitly. `interactiveAuthoringArgv` maps it
-    // onto `opencode mini`, the one interactive surface that takes both. copilot
-    // and claude keep the bare session plus a printed command — they work, and
-    // queueing their prompt here would newly auto-approve permissions via
-    // `--yolo` in a path that has always asked.
-    const args = runner === "opencode"
-      ? interactiveAuthoringArgv(runner, cmd, invocation.effectiveModel)
-      : invocation.effectiveModel ? ["--model", invocation.effectiveModel] : [];
+    const invocation = stage
+      ? await resolveAuthoringModel(state.repoDir, stage, runner, state.options.models, state.env, state.options.dependencies?.inventoryProbe)
+      : undefined;
+    // OpenCode and Freehand take the message on the interactive command line;
+    // Copilot and Claude keep their bare session plus a printed command.
+    const messageArgv = runner === "opencode" || runner === "freehand";
+    const args = messageArgv
+      ? interactiveAuthoringArgv(runner, cmd, invocation?.effectiveModel)
+      : invocation?.effectiveModel ? ["--model", invocation.effectiveModel] : [];
     const launched = await launchCliInTerminal(runner, state.repoDir, args);
-    if (!launched) warn(`Could not open the authoring terminal. Run: ${await authoringHandoffCmdFor(cmd)}`);
-    authoringEvent("authoring.handoff", { stage, ...invocation, argv: args });
-    if (runner === "opencode") command(formatRunnerCommand(runner, args));
+    if (!launched) warn(`Could not open the authoring terminal. Run: ${await authoringInteractiveCmdFor(cmd)}`);
+    authoringEvent("authoring.handoff", { ...(invocation ? { stage, ...invocation } : { skill }), argv: args });
+    if (messageArgv) command(formatRunnerCommand(runner, args));
     else out(`    Then run only this stage: ${cmd}`);
     out("    Continue with forge-launcher resume to select the next stage's model independently.");
     return;
   }
+
   const { cli, args } = harnessCliForHarness(state.harness);
   const launched = await launchCliInTerminal(cli, state.repoDir, args);
   if (launched) ok(`${cli} launched in a separate terminal.`);
@@ -2568,6 +2694,22 @@ async function openCliFor(cmd: string): Promise<void> {
 /** Stage: start/resume the build via the engine or hand off to the harness. */
 async function resumeEngineStep(opts: ResumeOptions): Promise<void> {
   const engine = readEngineState();
+
+  if (opts.auto) {
+    if (engine?.status === "complete") {
+      ok("The build is complete.");
+      return;
+    }
+    if (engine?.status === "running") {
+      warn("The engine is already running in the background - do not start a second run.");
+      printMonitorCommands();
+      return;
+    }
+    // No run yet, or a paused/failed run: engine-run resumes from
+    // docs/WORKFLOW-STATE.json, so a single call covers both.
+    await runEngineDetached(opts);
+    return;
+  }
 
   if (engine) {
     printEngineStatus(engine);
@@ -2695,6 +2837,207 @@ async function runResumeInternal(opts: ResumeOptions = {}): Promise<number> {
     if (await runDraftSkillsInternal(repoDir) !== 0) return 1;
   }
   await resumeEngineStep(opts);
+  resumeSummary();
+  return 0;
+}
+
+export interface NextOptions {
+  repo?: string;
+  json?: boolean;
+}
+
+interface NextReport {
+  version: 1;
+  repo: string;
+  harness: string;
+  stage: "repository" | "bootstrap" | "idea" | "prd" | "team" | "skills" | "manifest" | "build" | "done";
+  thinIdea: boolean;
+  next: string;
+  reason?: string;
+}
+
+/**
+ * Read-only "what is the single next action?" report. The `/forge` dispatcher
+ * runs this instead of judging the stage and the thin-idea heuristic itself, so
+ * the skill and the terminal driver cannot disagree.
+ */
+async function runNextInternal(opts: NextOptions = {}): Promise<number> {
+  const repoDir = opts.repo ? path.resolve(opts.repo) : detectRepoRoot();
+  const emit = (report: NextReport): number => {
+    if (opts.json) {
+      process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    } else {
+      step("MyForge next");
+      out("");
+      out(`  Repository : ${link(repoDir)}`);
+      out(`  Harness    : ${report.harness}`);
+      out(`  Stage      : ${report.stage}`);
+      if (report.stage === "prd") {
+        out(`  Idea       : ${report.thinIdea ? "thin - grilling recommended" : "detailed"}`);
+      }
+      out(`  Next       : ${report.next}`);
+      if (report.reason) out(`  Why        : ${report.reason}`);
+      out("");
+    }
+    return 0;
+  };
+
+  const base = { version: 1 as const, repo: repoDir };
+  if (!fs.existsSync(path.join(repoDir, ".git"))) {
+    return emit({ ...base, harness: "-", stage: "repository", thinIdea: false,
+      next: `cd "${repoDir}" && git init && forge-launcher go --harness <name>`,
+      reason: "Not a git repository yet. Initialize one here, or run forge-launcher from a parent directory." });
+  }
+
+  setupStateForRepo(repoDir);
+  const harness = harnessRootDir();
+  const harnessLabel = state.harnessLabel;
+
+  if (!fs.existsSync(path.join(repoDir, harness))) {
+    return emit({ ...base, harness: harnessLabel, stage: "bootstrap", thinIdea: false,
+      next: `forge-launcher bootstrap . --harness ${state.harness}`,
+      reason: "MyForge templates are not bootstrapped in this harness root." });
+  }
+
+  const thinIdea = ideaLooksThin(repoDir);
+  if (!hasIdeaOrSource() && !hasPrd()) {
+    return emit({ ...base, harness: harnessLabel, stage: "idea", thinIdea,
+      next: "forge-launcher go",
+      reason: "No docs/IDEA.md or docs/requirements-source.md yet." });
+  }
+
+  if (!hasPrd()) {
+    return emit({ ...base, harness: harnessLabel, stage: "prd", thinIdea,
+      next: await authoringInteractiveCmdFor(thinIdea ? GRILL_IDEA_INVOCATION : prdAuthoringInvocation()),
+      reason: thinIdea
+        ? "The idea is short and there is no substantial research/source; ask the user whether to grill it first."
+        : "A reviewed docs/PRD.md plus docs/features/*.md is required before derivation." });
+  }
+
+  if (!hasGeneratedTeam()) {
+    return emit({ ...base, harness: harnessLabel, stage: "team", thinIdea,
+      next: await authoringInteractiveCmdFor(buildTeamPrompt(prdSourceForTeam(), state.harness)),
+      reason: "No generated project agents yet." });
+  }
+
+  const readiness = authoringReadiness(repoDir, harness);
+  if (!readiness.ready) {
+    const stage = readiness.nextStage === "skills" ? "skills" : readiness.nextStage === "team" ? "team" : "prd";
+    const next = stage === "skills"
+      ? await authoringInteractiveCmdFor(buildSkillsPrompt())
+      : stage === "team"
+        ? await authoringInteractiveCmdFor(buildTeamPrompt(prdSourceForTeam(), state.harness))
+        : await authoringInteractiveCmdFor(prdAuthoringInvocation());
+    return emit({ ...base, harness: harnessLabel, stage, thinIdea, next, reason: readiness.reason });
+  }
+
+  if (!fs.existsSync(path.join(repoDir, "docs", "EXECUTION-MANIFEST.json"))) {
+    return emit({ ...base, harness: harnessLabel, stage: "manifest", thinIdea,
+      next: `npx forge-launcher compile-manifest --repo "${repoDir}"`,
+      reason: "The execution manifest has not been compiled." });
+  }
+
+  const engine = readEngineState();
+  if (engine?.status === "complete") {
+    return emit({ ...base, harness: harnessLabel, stage: "done", thinIdea,
+      next: `tail -f "${path.join(repoDir, "docs", "PROGRESS.md")}"`,
+      reason: "The workflow run is complete." });
+  }
+  return emit({ ...base, harness: harnessLabel, stage: "build", thinIdea,
+    next: `npx forge-launcher engine-run --repo "${repoDir}" --harness ${state.engineConfig.harness} --yes`,
+    reason: engine ? `Engine status: ${engine.status ?? "unknown"}.` : "No workflow run yet." });
+}
+
+/** Chooses a harness for bootstrapping a repository that has no Forge root yet. */
+async function goBootstrapHarness(opts: ResumeOptions): Promise<HarnessName> {
+  if (opts.harness) return opts.harness;
+  const envMap: Record<string, HarnessName> = { "1": "github", "2": "opencode", "3": "claude", "4": "agents" };
+  const fromEnv = state.env.FORGE_HARNESS_CHOICE;
+  if (fromEnv && envMap[fromEnv]) return envMap[fromEnv]!;
+  if (opts.nonInteractive) return "agents";
+  const answer = await promptSelect("Which agent harness should this project use?", [
+    { value: "github", label: "GitHub Copilot", hint: ".github/" },
+    { value: "opencode", label: "opencode", hint: ".opencode/" },
+    { value: "claude", label: "Claude Code", hint: ".claude/" },
+    { value: "agents", label: "Generic .agents", hint: ".agents/" },
+  ], { initial: "agents" });
+  return answer as HarnessName;
+}
+
+/**
+ * One-command driver (`forge-launcher go`). A non-git directory delegates to
+ * the full new-project launcher; an existing repository is bootstrapped when
+ * needed, then advanced idea → PRD handoff → team/skills/manifest derivation →
+ * engine run. Prompts remain only where the user must supply input or a
+ * requirements gate is required by ADR-060.
+ */
+async function runGoInternal(opts: ResumeOptions = {}): Promise<number> {
+  const repoDir = opts.repo ? path.resolve(opts.repo) : detectRepoRoot();
+  if (!fs.existsSync(path.join(repoDir, ".git"))) {
+    info("No git repository here yet; starting the full launcher to create and bootstrap a new project.");
+    out("");
+    return runLauncherInternal(opts.engineHarness === "freehand"
+      ? { ...opts, harness: "agents", runner: "freehand" }
+      : opts);
+  }
+
+  setupStateForRepo(repoDir);
+
+  // Bootstrap the Forge scaffolding when the harness root is absent.
+  if (!fs.existsSync(harnessRootDir())) {
+    const harness = await goBootstrapHarness(opts);
+    step(`Bootstrap MyForge (${harness})`);
+    if (opts.dryRun) {
+      warn(`Dry-run: would bootstrap MyForge (${harness}) into ${repoDir}.`);
+      return 0;
+    }
+    const bootstrapRunner = (state.options.runner as AuthoringRunnerChoice | undefined)
+      ?? (opts.engineHarness === "freehand" ? "freehand" as AuthoringRunnerChoice : undefined);
+    const code = await bootstrap({
+      targetDir: repoDir,
+      harness,
+      force: false,
+      nonInteractive: Boolean(opts.nonInteractive),
+      ...(bootstrapRunner ? { runner: bootstrapRunner } : {}),
+    });
+    if (code !== 0) return code;
+    setupStateForRepo(repoDir);
+    if (!opts.dryRun) await draftCommit("chore: bootstrap MyForge");
+  }
+
+  // A Freehand bootstrap also selects Freehand as the per-task engine harness,
+  // so the build does not silently fall back to opencode, and records the
+  // always-on AGENTS.md orientation block.
+  if (opts.engineHarness) {
+    state.engineConfig.harness = opts.engineHarness;
+    if (!opts.dryRun) {
+      if (opts.engineHarness === "freehand") persistFreehandProfile(repoDir);
+      else saveEngineConfig(repoDir, state.engineConfig);
+    }
+  }
+
+  printResumeWhere();
+
+  if (hasPrd() && !(await existingPrdIsValid())) return 1;
+
+  if (!(await resumeIdeaStep(opts))) { resumeSummary(); return 0; }
+  if (!(await resumePrdStep(opts))) { resumeSummary(); return 0; }
+
+  // Requirements are now present. If anything downstream will run on Freehand,
+  // check the binary, doctor, and trust before spending a stage on it.
+  if (headlessRunner() === "freehand" || state.engineConfig.harness === "freehand") {
+    const preflight = await freehandPreflight(repoDir, state.env);
+    if (!preflight.ok) {
+      fail(preflight.message ?? "Freehand preflight failed.");
+      return 1;
+    }
+  }
+
+  step("Derive agent team, project skills, and execution manifest");
+  const derived = await runRederiveInternal(repoDir);
+  if (derived !== 0) return derived;
+
+  await resumeEngineStep({ ...opts, auto: true });
   resumeSummary();
   return 0;
 }
@@ -2841,6 +3184,12 @@ export function runRederive(repoDir: string, from?: RederiveStepId, options: Lau
 }
 export function runResume(options: ResumeOptions = {}): Promise<number> {
   return withLauncherSession(options, () => runResumeInternal(options));
+}
+export function runGo(options: ResumeOptions = {}): Promise<number> {
+  return withLauncherSession(options, () => runGoInternal(options));
+}
+export function runNext(options: NextOptions = {}): Promise<number> {
+  return withLauncherSession({}, () => runNextInternal(options));
 }
 export function runLauncher(options: LauncherOptions = {}): Promise<number> {
   return withLauncherSession(options, () => runLauncherInternal(options));

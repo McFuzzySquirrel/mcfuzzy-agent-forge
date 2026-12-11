@@ -21,6 +21,17 @@ Before completing the change:
 - Add or update an ADR for a significant architectural or behavioral decision.
 - If no documentation needs changing, state why in the completion summary.
 
+## Choosing a path
+
+MyForge has two front doors over one state machine: the **in-harness/terminal
+path** (`forge-launcher go` and the `/forge` skill; see
+[`docs/prompt-playbook.md`](prompt-playbook.md) and
+[`docs/forge-launcher.md`](forge-launcher.md)) and the **browser path**
+(`forge-launcher console`; see [`docs/forge-console.md`](forge-console.md) and
+[`docs/forge-console-user-guide.md`](forge-console-user-guide.md)). A lifecycle
+stage or control that changes must be reflected in both path documents, not just
+one.
+
 ## Document groups
 
 ### Repository guidance
@@ -42,8 +53,9 @@ Before completing the change:
 | [`docs/forge-console.md`](forge-console.md) | Forge Console capabilities and operation. | Console routes, controls, setup, or user workflows change. |
 | [`docs/forge-console-user-guide.md`](forge-console-user-guide.md) | Step-by-step Console walkthrough. | A user-facing Console workflow changes. |
 | [`docs/forge-console-screenshots.md`](forge-console-screenshots.md) | Visual tour and current UI captures. | Significant UI layout or interaction changes make screenshots stale. |
-| [`docs/prompt-playbook.md`](prompt-playbook.md) | Interactive launcher prompts and expected answers. | Prompt wording, order, defaults, or onboarding behavior changes. |
+| [`docs/prompt-playbook.md`](prompt-playbook.md) | Manual/advanced per-stage prompts and expected answers; the primary path is `forge-launcher go` / `/forge`. | Prompt wording, order, defaults, or onboarding behavior changes. |
 | [`docs/running-with-local-models.md`](running-with-local-models.md) | Local-model setup and operation. | Local model providers, configuration, or supported execution paths change. |
+| [`docs/running-with-freehand.md`](running-with-freehand.md) | Freehand bootstrap, repository trust, the single-loop profile, and the `freehand` engine adapter. | Freehand support, adapter behavior, or the execution profile changes. |
 
 ### Requirements and authoring
 
@@ -72,6 +84,7 @@ requirements. Legacy layouts and migration rules are documented in
 | [`docs/workforce-compiler-deep-dive.md`](workforce-compiler-deep-dive.md) | Workforce compiler and kernel handoff details. | Workforce compilation or handoff behavior changes. |
 | [`docs/artifact-store-deep-dive.md`](artifact-store-deep-dive.md) | Artifact storage, projection, and context flow. | Artifact schemas, projection defaults, or context propagation changes. |
 | [`docs/testing-guide.md`](testing-guide.md) | Repository testing and validation guidance. | Supported test commands, package setup, or verification practice changes. |
+| [`docs/run-path-test-guide.md`](run-path-test-guide.md) | User-facing smoke tests for the entry points and execution options. | A run path, harness option, or test recipe changes. |
 | `templates/skills/forge-workflow-engine/SKILL.md` | Bootstrapped engine usage and operational contract. | Engine CLI, configuration, generated artifacts, or run procedures change. |
 | `templates/skills/forge-execution-adapter/SKILL.md` | Bootstrapped manifest compiler usage and contract. | Compilation inputs, options, output manifest, or validation behavior change. |
 

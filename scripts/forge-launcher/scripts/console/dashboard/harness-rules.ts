@@ -4,12 +4,12 @@
 // DOM client bundle (tsconfig.client.json, rootDir scripts/console/dashboard)
 // and the Node server build (tsconfig.json, rootDir scripts).
 
-export type HarnessKey = "github" | "claude" | "opencode" | "agents" | "";
-export type AuthoringRunnerName = "copilot" | "opencode" | "claude";
-export type EngineHarnessName = "copilot" | "opencode" | "claude";
-export type HarnessCliName = "copilot" | "claude" | "opencode";
+export type HarnessKey = "github" | "claude" | "opencode" | "agents" | "freehand" | "";
+export type AuthoringRunnerName = "copilot" | "opencode" | "claude" | "freehand";
+export type EngineHarnessName = "copilot" | "opencode" | "claude" | "freehand";
+export type HarnessCliName = "copilot" | "claude" | "opencode" | "freehand";
 
-const HARNESS_KEYS: readonly HarnessKey[] = ["github", "claude", "opencode", "agents"];
+const HARNESS_KEYS: readonly HarnessKey[] = ["github", "claude", "opencode", "agents", "freehand"];
 
 /**
  * Normalises a harness name (`github`) or harness root (`.github`) to a key.
@@ -30,6 +30,7 @@ export function authoringRunnerForHarness(nameOrRoot: string | null | undefined)
   const key = harnessKey(nameOrRoot);
   if (key === "github") return "copilot";
   if (key === "claude") return "claude";
+  if (key === "freehand") return "freehand";
   return "opencode";
 }
 
@@ -43,6 +44,7 @@ export function engineHarnessForHarness(nameOrRoot: string | null | undefined): 
   const key = harnessKey(nameOrRoot);
   if (key === "github") return "copilot";
   if (key === "claude") return "claude";
+  if (key === "freehand") return "freehand";
   return "opencode";
 }
 
@@ -55,5 +57,6 @@ export function harnessCliForHarness(nameOrRoot: string | null | undefined): { c
   const key = harnessKey(nameOrRoot);
   if (key === "github") return { cli: "copilot", args: [] };
   if (key === "claude") return { cli: "claude", args: ["."] };
+  if (key === "freehand") return { cli: "freehand", args: ["."] };
   return { cli: "opencode", args: ["."] };
 }

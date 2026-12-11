@@ -1,6 +1,7 @@
 ---
 name: forge-workflow-engine
-description: "Dynamic workflow orchestration engine that reads docs/EXECUTION-MANIFEST.json and drives every task to completion through a pluggable harness adapter (OpenCode CLI, GitHub Copilot CLI, Claude Code CLI, OpenAI API, or stub). Maintains docs/WORKFLOW-STATE.json for machine-readable run state and syncs docs/PROGRESS.md after every task. Use this skill after forge-execution-adapter has compiled the manifest."
+description: "Dynamic workflow orchestration engine that reads docs/EXECUTION-MANIFEST.json and drives every task to completion through a pluggable harness adapter (OpenCode CLI, GitHub Copilot CLI, Claude Code CLI, Freehand CLI, OpenAI API, or stub). Maintains docs/WORKFLOW-STATE.json for machine-readable run state and syncs docs/PROGRESS.md after every task. Use this skill after forge-execution-adapter has compiled the manifest."
+disable-model-invocation: true
 ---
 
 # Skill: Forge Workflow Engine
@@ -30,7 +31,7 @@ Before running this skill, the following must exist in the repository:
   - `.claude/agents/` (Claude Code harness)
   - `.opencode/agents/` (OpenCode harness)
   - `.agents/agents/` (generic / default fallback)
-- A configured execution harness (OpenCode CLI in `$PATH`, the `claude` CLI in `$PATH`, or `OPENAI_API_KEY` set)
+- A configured execution harness (OpenCode CLI in `$PATH`, the `claude` CLI in `$PATH`, the `freehand` CLI in `$PATH`, or `OPENAI_API_KEY` set)
 
 If the manifest does not exist yet, run the adapter first:
 
@@ -112,6 +113,7 @@ npm install
 npm run workflow-engine -- run
 npm run workflow-engine -- run --harness opencode
 npm run workflow-engine -- run --harness claude
+npm run workflow-engine -- run --harness freehand
 npm run workflow-engine -- run --harness openai
 npm run workflow-engine -- run --harness stub          # dry-run, no real calls
 npm run workflow-engine -- run --max-retries 3 --retry-delay-ms 10000
@@ -177,8 +179,10 @@ npm run workflow-engine -- run --harness opencode --session-scope phase --yes
 - **Session identity per harness.** OpenCode (`run --session <id>`) and Copilot
   (`--session-id <id>`) accept a caller-chosen ID, so the engine generates a UUID
   once per phase. Claude assigns its own `session_id` (in the JSON envelope); the
-  engine captures it and resumes it with `--resume <id>`. The mapping is stored
-  in `docs/WORKFLOW-STATE.json` under `sessions`.
+  engine captures it and resumes it with `--resume <id>`. Freehand also assigns
+  its own session name (in the `--json` `session` event); the engine captures it
+  and resumes it with `--resume <name>`. The mapping is stored in
+  `docs/WORKFLOW-STATE.json` under `sessions`.
 - **A stable phase lead.** Phase scope runs every task under
   `project-orchestrator` (the `--agent` cannot change mid-session), which
   delegates each task to its owner specialist as a sub-agent; the owner's persona
@@ -191,7 +195,7 @@ npm run workflow-engine -- run --harness opencode --session-scope phase --yes
 
 Constraints: requires `--concurrency 1` (session lookup is project-scoped), a
 `project-orchestrator` agent in the harness root, and a resume-capable harness
-(opencode, copilot, or claude). The openai and stub adapters are unchanged. See
+(opencode, copilot, claude, or freehand). The openai and stub adapters are unchanged. See
 ADR-067.
 
 ### Live visualization (The Forge Board)
@@ -247,7 +251,7 @@ heavy task a longer budget:
 ```
 
 The pre-run summary prints the effective timeout. Adapters that shell out
-(`opencode`, `copilot`, `claude`, `openai`, `stub`) enforce it on the child process; the
+(`opencode`, `copilot`, `claude`, `freehand`, `openai`, `stub`) enforce it on the child process; the
 `openai` adapter enforces it on the API call via `AbortController`.
 
 ### Output verification gate (strict by default)
@@ -724,3 +728,21 @@ Before reporting a run complete:
 - Pattern deep-dive: [docs/artifact-store-deep-dive.md](../../../../docs/artifact-store-deep-dive.md)
 - Implementation: [`scripts/artifacts.ts`](scripts/artifacts.ts)
 - ADR-014: [Dynamic Workflow Orchestration](../../../../docs/adr/014-dynamic-workflow-orchestration.md)
+
+## Freehand (single-loop harness)
+
+Freehand runs one model loop and cannot delegate to named sub-agents. The
+`freehand` adapter therefore:
+
+- invokes `freehand -p "<execution instruction>" --json` per task and records the
+  reported session, status, and token/cost usage;
+- inlines the owning agent persona (Freehand does not load `.agents/agents/`);
+- fails its `prepare()` step when the repository is not trusted or
+  `freehand doctor` fails, before any task runs;
+- supports `--session-scope phase` by running each task directly under its owner
+  persona, without the `project-orchestrator` lead.
+
+For an in-session loop, the package also exposes a read-only MCP server:
+`npm run forge-mcp -- --repo <path>` (`forge_status`, `forge_next_task`,
+`forge_task`, `forge_manifest`).
+

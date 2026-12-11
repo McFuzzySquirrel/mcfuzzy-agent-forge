@@ -4,6 +4,10 @@
 
 ---
 
+> **Two paths.** `forge-launcher` is the terminal path. The [Forge Console](forge-console.md)
+> fronts the same launcher and engine through a local web UI; see the
+> [Console user guide](forge-console-user-guide.md) for that path.
+
 ## Overview
 
 `forge-launcher` is an interactive terminal script that orchestrates the complete MyForge onboarding flow in a single session:
@@ -98,10 +102,12 @@ manual opening. Headless and CI workflows do not require it.
 
 ```bash
 npx forge-launcher@beta [--non-interactive] [--headless] [--draft] [--dry-run] [--debug]
-                              [--runner <copilot|opencode|claude|inherit>]
-npx forge-launcher@beta bootstrap [TARGET_DIR] [--harness agents|github|claude|opencode] [--force]
+                              [--runner <copilot|opencode|claude|freehand|inherit>]
+npx forge-launcher@beta go [--repo <path>] [--harness agents|freehand|github|claude|opencode]
+                              [--non-interactive] [--dry-run] [--grill]
+npx forge-launcher@beta bootstrap [TARGET_DIR] [--harness agents|freehand|github|claude|opencode] [--force]
 npx forge-launcher@beta bootstrap [TARGET_DIR] ... [--init-git]
-                              [--runner <copilot|opencode|claude|inherit>]
+                              [--runner <copilot|opencode|claude|freehand|inherit>]
 npx forge-launcher@beta engine-run [--repo <path>] [--harness <h>] [--concurrency <n>]
                               [--task-timeout-ms <ms>] [--yes] [--dry-run]
                               [--session-scope <task|phase>]
@@ -109,6 +115,7 @@ npx forge-launcher@beta engine-run [--repo <path>] [--harness <h>] [--concurrenc
                               [--log-harness-activity|--no-log-harness-activity]
                               [--auto-commit|--no-auto-commit] [--commit-message-template <tmpl>]
 npx forge-launcher@beta resume [--repo <path>] [--non-interactive] [--dry-run]
+npx forge-launcher@beta next [--repo <path>] [--json]
 npx forge-launcher@beta console [--repo <path>] [--port <n>] [--external-origin <https-origin>] [--no-open]
 npx forge-launcher@beta draft-prd --repo <path> [model flags]
 npx forge-launcher@beta draft-existing-prd --repo <path> [model flags]
@@ -123,20 +130,21 @@ npx forge-launcher@beta draft-skills [--repo <path>] [--prd-model <id|inherit>]
                               [--team-model <id|inherit>] [--skills-model <id|inherit>]
 npx forge-launcher@beta authoring-config [--repo <path>] [--prd-model <id|inherit>]
                               [--team-model <id|inherit>] [--skills-model <id|inherit>]
-                              [--runner <copilot|opencode|claude|inherit>]
+                              [--runner <copilot|opencode|claude|freehand|inherit>]
 npx forge-launcher@beta authoring-models --repo <path>
-                              --runner <copilot|opencode|claude> [--refresh]
+                              --runner <copilot|opencode|claude|freehand> [--refresh]
 ```
 
 When installed globally (`npm install -g forge-launcher@beta`), drop the `npx`.
 
 `bootstrap` takes these options:
 
-- `--harness agents|github|claude|opencode` - which harness root receives the
-  copied agents and skills. Defaults to `agents`.
+- `--harness agents|freehand|github|claude|opencode` - which harness root receives the
+  copied agents and skills. Defaults to `agents`; `freehand` is an alias for the
+  generic `.agents` root Freehand reads.
 - `--force` - overwrite existing Forge files instead of prompting.
 - `--init-git` - run `git init` when the target is not a repository yet.
-- `--runner copilot|opencode|claude|inherit` - the authoring runner the
+- `--runner copilot|opencode|claude|freehand|inherit` - the authoring runner the
   repository should use. The choice is saved into the new repository's
   `docs/authoring-config.json`, so later authoring runs pick it up without the
   flag. `inherit` means the same as omitting the flag: the repository keeps
@@ -198,6 +206,49 @@ check `latest`. Disable it with `--no-update-check` or
 ```powershell
 .\scripts\forge-launcher.ps1
 ```
+
+### One-command driver (`go`)
+
+`forge-launcher go` is the single command to remember for an existing project.
+It detects the current stage from the repository and advances to the next
+checkpoint:
+
+```bash
+forge-launcher go --repo /path/to/project            # advance to the next gate
+forge-launcher go --repo /path/to/project --dry-run  # print what would happen
+forge-launcher go --repo /path/to/project --non-interactive   # print the exact next commands
+```
+
+- A non-git directory delegates to the full new-project launcher.
+- An existing repository is bootstrapped when it has no harness root yet
+  (`--harness agents|freehand|github|claude|opencode`, or it asks; `freehand` is
+  an alias for `.agents`).
+- The PRD step remains an interactive handoff (ADR-060); `go` stops there and
+  prints the exact command. After the PRD is committed, re-run the same
+  `forge-launcher go` and it continues through agent team → project skills →
+  manifest and starts (or resumes) the detached workflow engine.
+- With `--non-interactive` it never executes; it prints state and the exact
+  next commands, so it is safe for CI.
+- `--grill` hands off to `/forge-grill-idea` before the PRD, and interactive
+  `go` recommends grilling when `docs/IDEA.md` is short and there is no
+  substantial research or source. Grilling is optional; it is never forced.
+
+Inside an agent harness, the equivalent single entry point is the `/forge`
+dispatcher skill, which reads the same repository state and reports or runs one
+next action at a time.
+
+### Next action (`next`)
+
+`forge-launcher next` is a read-only report of the single next action:
+
+```bash
+forge-launcher next --repo /path/to/project
+forge-launcher next --repo /path/to/project --json
+```
+
+It prints the detected stage, whether the idea is thin (grilling recommended),
+and the exact command to run. `/forge` uses the `--json` form so the dispatcher
+and the terminal driver cannot disagree. It never modifies the repository.
 
 ### Draft (auto-author) mode
 
@@ -312,8 +363,8 @@ override and resume runner inheritance. `authoring-models` refreshes or reads
 the runner inventory; explicit selections are checked against that inventory
 and fail clearly when unavailable or incompatible.
 The main `forge-launcher` invocation accepts
-`--runner <copilot|opencode|claude|inherit>` for that run, and
-`forge-launcher authoring-config --runner <copilot|opencode|claude|inherit>`
+`--runner <copilot|opencode|claude|freehand|inherit>` for that run, and
+`forge-launcher authoring-config --runner <copilot|opencode|claude|freehand|inherit>`
 saves the choice, where `inherit` removes the key. `authoring-models --runner`
 is unchanged and per-invocation: it names the runner whose inventory to read
 or refresh for that call only.
@@ -464,7 +515,7 @@ Set
 `FORGE_WORKFLOW_ENGINE=1` to append
 `GO --workflow-engine` so the build executes through the workflow engine. On that path the engine runs **detached** (not as a
 blocking child of the session) and the per-task harness is selected with
-`FORGE_ENGINE_HARNESS=claude|opencode|copilot|openai|stub`.
+`FORGE_ENGINE_HARNESS=claude|opencode|copilot|freehand|openai|stub`.
 
 > **Headless + engine:** the engine's own pre-run gate is interactive-only. It
 > auto-skips when stdin is not a TTY, and `--yes` (or `FORGE_ENGINE_YES=1`)
@@ -771,6 +822,7 @@ In a terminal the harness choice renders as an interactive **menu** (clack
     2) opencode         (harness: opencode,  dir: .opencode/)
     3) Claude Code      (harness: claude,    dir: .claude/)
     4) Generic .agents  (harness: agents,    dir: .agents/)  [default]
+       (also Freehand: use --harness freehand, an alias for agents)
 ```
 
 Your choice determines:
@@ -1068,6 +1120,7 @@ reflect the running build (monitor + resume) rather than the manual
 | opencode | `git init` + optional remote | `--harness opencode` | `opencode .` spawn (optional) |
 | Claude Code | `git init` + optional remote | `--harness claude` | `claude .` spawn (optional) |
 | Generic `.agents` | `git init` + optional remote | `--harness agents` | Printed instructions |
+| Freehand | `git init` + optional remote | `--harness freehand` (alias for `agents`) | `engine-run --harness freehand` (`freehand -p`) |
 
 ---
 
@@ -1085,7 +1138,7 @@ reflect the running build (monitor + resume) rather than the manual
 | `FORGE_RESEARCH_FILES` | 6 | Comma-separated list of paths to research/seed documents copied to `docs/research/`. Each path accepts relative, `~`/`~/...`, and `$VAR`/`${VAR}` forms |
 | `FORGE_YN_DEFAULT` | 3, 7 | Default answer for yes/no prompts (`y` or `n`) |
 | `FORGE_AUTO_DRAFT` | 8 | `1` to run team → project skills → native manifest compilation non-interactively. Never authors the PRD. |
-| `FORGE_RUN_WITH` | 8 | Authoring runner: `opencode`, `copilot`, `claude`, or `stub`. Outranks the `runner` saved in `docs/authoring-config.json`; only the `--runner` flag outranks it. With none of those set, the default is `copilot` for the GitHub harness, `opencode` otherwise, including for the Claude harness, except that when the inherited runner's CLI is not installed and the harness's own CLI is, the harness's CLI is used; explicit selections are never substituted. `stub` is environment-only and runs offline fixtures - it is an offline lock that even `--runner` cannot override; combine with `FORGE_STUB_NOOP=1` to test failure diagnostics |
+| `FORGE_RUN_WITH` | 8 | Authoring runner: `opencode`, `copilot`, `claude`, `freehand`, or `stub`. Outranks the `runner` saved in `docs/authoring-config.json`; only the `--runner` flag outranks it. With none of those set, the default is `copilot` for the GitHub harness, `opencode` otherwise, including for the Claude harness, except that when the inherited runner's CLI is not installed and the harness's own CLI is, the harness's CLI is used; explicit selections are never substituted. `stub` is environment-only and runs offline fixtures - it is an offline lock that even `--runner` cannot override; combine with `FORGE_STUB_NOOP=1` to test failure diagnostics |
 | `FORGE_STUB_NOOP` | 8 | `1` makes the stub skill runner (`FORGE_RUN_WITH=stub`) write nothing, exercising the auto-draft failure diagnostics |
 | `FORGE_LAUNCHER_DEBUG` | 8 | `1` (or the `--debug` flag) prints the skill-run log tail after every headless skill run; also passes `--print-logs` to `opencode` |
  | `FORGE_ENGINE_CONCURRENCY` | 8 | Max concurrent engine tasks (default `1` = sequential); above `1` the engine needs a clean working tree and runs each task in its own git worktree, and keep-alive falls back to a cold start per task |
@@ -1095,7 +1148,7 @@ reflect the running build (monitor + resume) rather than the manual
  | `FORGE_ENGINE_RETRY_DELAY_MS` | 8 | Delay between task retries in ms (default `5000`) |
  | `FORGE_ENGINE_HEARTBEAT_MS` | 8 | Engine heartbeat interval in ms while a task runs (default `60000`; `0` disables) |
  | `FORGE_WORKFLOW_ENGINE` | 8 | `1` to append `GO --workflow-engine` to the queued headless command (build executes via the workflow engine) |
-  | `FORGE_ENGINE_HARNESS` | 8 | Per-task harness for the workflow engine: `claude`, `opencode`, `copilot`, `openai`, or `stub`. Default follows the repository harness: `claude` for `--harness claude`, `copilot` for `--harness github`, `opencode` otherwise |
+  | `FORGE_ENGINE_HARNESS` | 8 | Per-task harness for the workflow engine: `claude`, `opencode`, `copilot`, `freehand`, `openai`, or `stub`. Default follows the repository harness: `claude` for `--harness claude`, `copilot` for `--harness github`, `opencode` otherwise |
   | `FORGE_ENGINE_VIZ` | 8 | `1` to launch the live Forge Board dashboard with the engine run |
   | `FORGE_ENGINE_VIZ_PORT` | 8 | Dashboard port when `FORGE_ENGINE_VIZ=1` (default `4299`) |
   | `FORGE_ENGINE_ALLOW_NOOP` | 8 | `1` to relax the engine's output-verification no-op heuristic (`engine-run --allow-noop`) |
